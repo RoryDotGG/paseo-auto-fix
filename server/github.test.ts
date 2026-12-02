@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { PrSnapshotSchema } from "../shared/types";
 import {
+  cleanFailedLog,
   classifyGhError,
   formatFailedLogs,
   GhUnavailableError,
@@ -134,4 +135,30 @@ test("formatFailedLogs keeps the tail of each log within maxBytes", () => {
   assert.match(out, /line 499 ✓\n## lint\nhttps:\/\/ci\/lint\n$/);
   assert.ok(!out.includes("line 0 "));
   assert.equal(formatFailedLogs([], 1000), "");
+});
+
+test("cleanFailedLog drops setup and post-job cleanup from a real UNKNOWN STEP log", () => {
+  const raw = readFileSync(join(import.meta.dirname, "fixtures", "run-log-failed-unknown-step.txt"), "utf8");
+  const cleaned = cleanFailedLog(raw);
+  assert.ok(!cleaned.includes("Runner Image Provisioner"), "set up job preamble dropped");
+  assert.ok(!cleaned.includes("Post job cleanup."), "post-job cleanup dropped");
+  assert.ok(!cleaned.includes("Cleaning up orphan processes"));
+  assert.match(cleaned, /^### build \(windows-latest\)\n##\[group\]Run actions\/checkout/);
+  assert.match(cleaned, /\nFAIL\n##\[error\]Process completed with exit code 1\.$/);
+  assert.ok(!cleaned.includes("UNKNOWN STEP"), "job, step and timestamp prefixes stripped");
+  // The failing test output is now at the tail, so tail truncation keeps it.
+  const tail = formatFailedLogs([{ header: "## build (windows-latest) (run 41720844033)", body: cleaned }], 6000);
+  assert.match(tail, /--- FAIL: TestResetExperimentDetachesIntegrationWithoutDeletingAccounts/);
+});
+
+test("cleanFailedLog drops named setup, post and complete steps", () => {
+  const log = [
+    "build\tSet up job\t2026-01-01T00:00:00.0Z Runner version 2.0",
+    "build\tRun tests\t2026-01-01T00:00:01.0Z FAIL: x",
+    "build\tPost Check out code\t2026-01-01T00:00:02.0Z Post job cleanup.",
+    "build\tComplete job\t2026-01-01T00:00:03.0Z Cleaning up orphan processes",
+  ].join("\n");
+  assert.equal(cleanFailedLog(log), "### build\nFAIL: x");
+  const setupOnly = "build\tUNKNOWN STEP\t2026-01-01T00:00:00.0Z ##[error]Runner failed to start";
+  assert.equal(cleanFailedLog(setupOnly), setupOnly, "falls back to the raw log when nothing is left");
 });
