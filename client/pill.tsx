@@ -12,6 +12,7 @@ import type { WatchState } from "../shared/types";
 import {
   ACTION_TEXT,
   EVENT_ICONS,
+  checkCounts,
   checkSummary,
   describeEvent,
   errorMessage,
@@ -40,6 +41,7 @@ function statusColour(state: WatchState | null, theme: Theme): string | null {
   if (state.status === "error") return theme.colors.statusDanger;
   if (state.status === "paused") return theme.colors.statusWarning;
   if (state.status === "done") return theme.colors.statusSuccess;
+  if (checkCounts(state.lastSnapshot).failed > 0) return theme.colors.statusDanger;
   if (state.status === "queued" || state.status === "fixing") return theme.colors.accent;
   return null;
 }
