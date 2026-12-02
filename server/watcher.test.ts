@@ -357,3 +357,42 @@ test("at turn end only queued events still valid in the latest snapshot are deli
   assert.match(h.prompts[0]!, /Failing CI checks/);
   assert.doesNotMatch(h.prompts[0]!, /Merge conflict/);
 });
+
+test("a paused problem that clears resumes; status stays paused while another pause is active", async (t) => {
+  const h = harness({ realDiff: true, settings: { maxAttemptsPerSignature: 1 } });
+  t.after(() => h.watcher.dispose());
+  await enabled(h);
+  const head = (sha: string, lint: "failure" | "success", mergeable: "CONFLICTING" | "MERGEABLE") =>
+    snapshot({
+      headSha: sha,
+      mergeable,
+      checks: [{ id: `l-${sha}`, name: "lint", status: "completed", conclusion: lint, detailsUrl: null }],
+    });
+
+  h.set({ snap: head("sha1", "failure", "CONFLICTING") });
+  await h.watcher.checkNow("a1");
+  await h.turnAfter();
+  assert.equal(h.prompts.length, 1, "CI and conflict in one prompt");
+
+  h.set({ snap: head("sha2", "failure", "CONFLICTING") });
+  assert.equal((await h.watcher.checkNow("a1")).status, "paused", "both signatures hit the limit");
+
+  h.set({ snap: head("sha3", "success", "CONFLICTING") });
+  let state = await h.watcher.checkNow("a1");
+  assert.equal(state.status, "paused", "the conflict is still paused");
+  assert.match(state.statusDetail, /merge conflict/);
+  assert.equal(state.attempts["ci_failed:lint"], undefined);
+  assert.deepEqual(state.history.filter((e) => e.action === "resumed").map((e) => e.event.kind), ["ci_failed"]);
+
+  h.set({ snap: head("sha4", "success", "MERGEABLE") });
+  state = await h.watcher.checkNow("a1");
+  assert.equal(state.status, "watching");
+  assert.equal(state.statusDetail, "");
+  assert.deepEqual(state.attempts, {});
+  assert.ok(h.rows.some((r) => (r as { id: string }).id.startsWith("autofix:resumed:")));
+
+  h.set({ snap: head("sha5", "failure", "MERGEABLE") });
+  state = await h.watcher.checkNow("a1");
+  assert.equal(h.prompts.length, 2, "a resumed signature is prompted again");
+  assert.equal(state.status, "fixing");
+});

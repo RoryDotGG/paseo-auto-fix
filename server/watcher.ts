@@ -86,6 +86,27 @@ function stillValid(event: AutofixEvent, snap: PrSnapshot | null): boolean {
   }
 }
 
+/** Whether the problem behind a paused event is gone in `snap`, so its signature may resume. */
+function problemCleared(event: AutofixEvent, snap: PrSnapshot): boolean {
+  switch (event.kind) {
+    case "ci_failed": {
+      const names = new Set(event.checks.map((c) => c.name));
+      const settled = snap.checks.every((c) => c.status === "completed");
+      return settled && !snap.checks.some((c) => names.has(c.name) && FAILED.has(c.conclusion ?? ""));
+    }
+    case "merge_conflict":
+      return snap.mergeable === "MERGEABLE";
+    case "review_threads":
+      return !stillValid(event, snap);
+    case "changes_requested": {
+      const latest = snap.reviews.filter((r) => r.author === event.reviewer && r.state !== "COMMENTED").at(-1);
+      return latest?.state !== "CHANGES_REQUESTED";
+    }
+    default:
+      return false;
+  }
+}
+
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 function summarise(event: AutofixEvent, action: HistoryAction): string {
@@ -103,6 +124,7 @@ function summarise(event: AutofixEvent, action: HistoryAction): string {
   if (event.kind === "merged") return "PR merged; Auto-fix stopped";
   if (event.kind === "closed") return "PR closed; Auto-fix stopped";
   if (action === "paused") return `Paused: ${what[event.kind]} kept coming back after repeated attempts`;
+  if (action === "resumed") return `Resumed: ${what[event.kind]} cleared, so Auto-fix will act on it again`;
   if (event.kind === "ci_failed") {
     const n = event.checks.filter((c) => c.conclusion !== "success").length;
     return `Asked the agent to fix ${n} failing check${n === 1 ? "" : "s"}`;
@@ -197,7 +219,8 @@ export function createWatcher(server: PluginServerContext, deps: WatcherDeps = d
     try {
       await api().agents.ref(state.agentId).timeline.append({
         type: "plugin",
-        id: `autofix:${event.key}`,
+        // A resumed row sits beside the paused row of the same event instead of replacing it.
+        id: `autofix:${action === "resumed" ? "resumed:" : ""}${event.key}`,
         kind: TIMELINE_KIND,
         version: TIMELINE_VERSION,
         data,
@@ -289,6 +312,34 @@ export function createWatcher(server: PluginServerContext, deps: WatcherDeps = d
     state.statusDetail = summarise(allowed[0]!, "prompted");
   }
 
+  /** Paused signatures (attempts at the limit) with the event that paused each. */
+  function activePauses(state: WatchState, settings: AutofixSettings) {
+    const pauses = new Map<string, AutofixEvent>();
+    for (const entry of [...state.history].reverse()) {
+      if (entry.action !== "paused") continue;
+      const sig = deps.signatureOf(entry.event);
+      if (!pauses.has(sig) && (state.attempts[sig] ?? 0) >= settings.maxAttemptsPerSignature) pauses.set(sig, entry.event);
+    }
+    return pauses;
+  }
+
+  /** Resume every paused signature whose problem `snap` shows is gone. Mutates `state`. */
+  async function resumeCleared(state: WatchState, snap: PrSnapshot, settings: AutofixSettings) {
+    for (const [sig, event] of activePauses(state, settings)) {
+      if (!problemCleared(event, snap)) continue;
+      const { [sig]: _cleared, ...rest } = state.attempts;
+      state.attempts = rest;
+      await record(state, event, "resumed");
+    }
+  }
+
+  /** Status with nothing in flight: paused while any signature is paused, otherwise watching. */
+  function rest(state: WatchState, settings: AutofixSettings) {
+    const paused = [...activePauses(state, settings).values()].at(0);
+    state.status = paused ? "paused" : "watching";
+    state.statusDetail = paused ? `${summarise(paused, "paused")}. Fix it yourself or re-enable Auto-fix.` : "";
+  }
+
   /** Deliver now when idle, otherwise queue. Mutates `state`. */
   async function act(state: WatchState, events: AutofixEvent[], settings: AutofixSettings) {
     if (!events.length) return;
@@ -336,15 +387,18 @@ export function createWatcher(server: PluginServerContext, deps: WatcherDeps = d
       }
       for (const e of events) if (e.kind === "checks_passed") await record(state, e, "skipped");
 
+      await resumeCleared(state, snapshot, settings);
       state.pendingEvents = state.pendingEvents.filter((e) => stillValid(e, snapshot));
-      if (state.status === "queued" && !state.pendingEvents.length) state.status = "watching";
       const queued = new Set(state.pendingEvents.map((e) => e.key));
       const batch = [...state.pendingEvents, ...events.filter((e) => ACTIONABLE.has(e.kind) && !queued.has(e.key))];
-      if (state.status === "idle" || state.status === "error") {
-        state.status = "watching";
-        state.statusDetail = "";
-      }
-      if (state.status === "fixing" && (await isIdle(agentId))) state.status = "watching";
+      const settledStatus =
+        state.status === "idle" ||
+        state.status === "error" ||
+        state.status === "watching" ||
+        state.status === "paused" ||
+        (state.status === "queued" && !state.pendingEvents.length) ||
+        (state.status === "fixing" && (await isIdle(agentId)));
+      if (settledStatus) rest(state, settings);
       await act(state, batch, settings);
     } catch (error) {
       if (error instanceof GhUnavailableError) {
@@ -373,8 +427,7 @@ export function createWatcher(server: PluginServerContext, deps: WatcherDeps = d
       if (state.pendingEvents.length) {
         await deliver(state, state.pendingEvents, await readSettings());
       } else if (state.status === "fixing" || state.status === "queued") {
-        state.status = "watching";
-        state.statusDetail = "";
+        rest(state, await readSettings());
       } else {
         return;
       }

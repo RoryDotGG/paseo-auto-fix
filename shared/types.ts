@@ -137,7 +137,8 @@ export const WatchStatusSchema = z.enum([
 ]);
 export type WatchStatus = z.infer<typeof WatchStatusSchema>;
 
-export const HistoryActionSchema = z.enum(["prompted", "skipped", "paused"]);
+/** `resumed`: a paused problem cleared on GitHub, so its signature may be prompted again. */
+export const HistoryActionSchema = z.enum(["prompted", "skipped", "paused", "resumed"]);
 export type HistoryAction = z.infer<typeof HistoryActionSchema>;
 
 export const HistoryEntrySchema = z.object({

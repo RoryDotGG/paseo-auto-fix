@@ -97,6 +97,7 @@ export const ACTION_TEXT: Record<HistoryAction, string> = {
   prompted: "Prompted agent",
   skipped: "Skipped",
   paused: "Paused",
+  resumed: "Resumed",
 };
 
 export function prLabel(url: string): string {
