@@ -25,23 +25,33 @@ import { putState, useAnnouncements, useWatchState } from "./state";
 
 type Theme = PluginButtonContentProps["theme"];
 
+const STATUS_ICONS: Record<WatchState["status"], string> = {
+  idle: "Eye",
+  watching: "Eye",
+  queued: "Clock",
+  fixing: "Wrench",
+  paused: "CirclePause",
+  done: "CircleCheck",
+  error: "CircleAlert",
+};
+
 function statusColour(state: WatchState | null, theme: Theme): string | null {
   if (!state?.enabled) return null;
   if (state.status === "error") return theme.colors.statusDanger;
   if (state.status === "paused") return theme.colors.statusWarning;
   if (state.status === "done") return theme.colors.statusSuccess;
+  if (state.status === "queued" || state.status === "fixing") return theme.colors.accent;
   return null;
 }
 
-/** Pill icon, tinted by status. Also hosts toasts for commands that run outside React. */
+/** Pill icon: its shape and tint show the status. Also hosts toasts for commands outside React. */
 export function PillIcon(props: PluginButtonIconProps) {
   const agentId = props.context === "agent" ? props.agentId : "";
   const state = useWatchState(agentId);
   const toast = useToast();
   useAnnouncements(agentId, toast);
-  return (
-    <Icon name="Wrench" size={props.size} color={statusColour(state, props.theme) ?? props.color} />
-  );
+  const name = state?.enabled ? STATUS_ICONS[state.status] : "Wrench";
+  return <Icon name={name} size={props.size} color={statusColour(state, props.theme) ?? props.color} />;
 }
 
 export function PillPopover(props: PluginButtonContentProps) {

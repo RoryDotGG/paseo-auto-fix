@@ -19,13 +19,10 @@ export function checkCounts(snapshot: PrSnapshot | null) {
   return counts;
 }
 
-/** A few words for the pill label, or null when there are no checks to summarise. */
-export function shortCheckSummary(snapshot: PrSnapshot | null): string | null {
-  const { failed, pending, total } = checkCounts(snapshot);
-  if (total === 0) return null;
-  if (failed > 0) return `${failed} failing`;
-  if (pending > 0) return `${pending} pending`;
-  return "checks passed";
+/** "N failing" for the pill label, or null when no check is failing. */
+export function failingSummary(snapshot: PrSnapshot | null): string | null {
+  const { failed } = checkCounts(snapshot);
+  return failed > 0 ? `${failed} failing` : null;
 }
 
 export function checkSummary(snapshot: PrSnapshot | null): string {
