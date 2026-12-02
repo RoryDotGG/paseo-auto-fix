@@ -22,7 +22,7 @@ Change a `shared/` contract only by agreement, because every author compiles aga
 
 Auto-fix is enabled per agent, in one of three ways:
 
-1. The Auto-fix toggle in the Auto-fix agent panel, opened from the composer pill.
+1. The Auto-fix toggle in the Auto-fix agent panel, opened from the composer pill. Hidden until a PR is bound or found for the branch (`autofix.find-pr`).
 2. The `/autofix` slash command. `/autofix` enables it for the current branch's PR, `/autofix <PR URL>` enables it for that PR, and `/autofix off` disables it.
 3. Automatically, when the setting `autoEnableOnPrDetected` is on and an open PR is detected for the agent's branch.
 

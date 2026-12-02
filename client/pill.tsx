@@ -4,10 +4,10 @@ import {
   useRpc,
 } from "@getpaseo/plugin/client";
 import { ExternalLink, Icon, useToast } from "@getpaseo/plugin/client/ui";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { ActivityIndicator, Pressable, ScrollView, Switch, Text, View } from "react-native";
-import { checkNowRpc, disableRpc, enableRpc } from "../shared/rpc";
+import { checkNowRpc, disableRpc, enableRpc, findPrRpc } from "../shared/rpc";
 import type { WatchState } from "../shared/types";
 import {
   ACTION_TEXT,
@@ -68,6 +68,17 @@ export function AutofixPanel(props: PluginAgentPanelProps) {
   const enable = useRpc(enableRpc);
   const disable = useRpc(disableRpc);
   const checkNow = useRpc(checkNowRpc);
+  const findPr = useRpc(findPrRpc);
+
+  // The toggle stays hidden until a PR is bound or found on the agent's branch: enabling without
+  // one only fails. Keep looking while none is found, so a PR opened later shows the toggle.
+  const found = useQuery({
+    queryKey: ["auto-fix", "find-pr", agentId],
+    queryFn: () => findPr({ agentId }),
+    enabled: !state?.pr,
+    refetchInterval: (query) => (query.state.data ? false : 30_000),
+  });
+  const pr = state?.pr ?? found.data ?? null;
 
   const toggle = useMutation({
     mutationFn: (on: boolean) => (on ? enable({ agentId }) : disable({ agentId })),
@@ -125,15 +136,19 @@ export function AutofixPanel(props: PluginAgentPanelProps) {
             <Text style={styles.title}>Auto-fix</Text>
             <Text style={styles.muted}>Status: {statusHint(state)}</Text>
           </View>
-          {toggle.isPending ? <ActivityIndicator color={theme.colors.foregroundMuted} /> : null}
-          <Switch
-            accessibilityLabel={enabled ? "Turn Auto-fix off" : "Turn Auto-fix on"}
-            value={enabled}
-            disabled={busy}
-            onValueChange={(on) => toggle.mutate(on)}
-            trackColor={{ false: theme.colors.surface2, true: theme.colors.accent }}
-            thumbColor={theme.colors.surface0}
-          />
+          {toggle.isPending || (!pr && found.isFetching) ? (
+            <ActivityIndicator color={theme.colors.foregroundMuted} />
+          ) : null}
+          {pr ? (
+            <Switch
+              accessibilityLabel={enabled ? "Turn Auto-fix off" : "Turn Auto-fix on"}
+              value={enabled}
+              disabled={busy}
+              onValueChange={(on) => toggle.mutate(on)}
+              trackColor={{ false: theme.colors.surface2, true: theme.colors.accent }}
+              thumbColor={theme.colors.surface0}
+            />
+          ) : null}
         </View>
 
         {state?.status === "error" && state.statusDetail ? (
@@ -145,19 +160,29 @@ export function AutofixPanel(props: PluginAgentPanelProps) {
           <Text style={styles.danger}>Last error: {state.lastError}</Text>
         ) : null}
 
-        {state?.pr ? (
+        {pr ? (
           <View style={styles.section}>
-            <ExternalLink href={state.pr.url} accessibilityLabel={`Open ${prLabel(state.pr.url)} on GitHub`}>
-              {`${state.pr.owner}/${state.pr.repo} ${prLabel(state.pr.url)}`}
+            <ExternalLink href={pr.url} accessibilityLabel={`Open ${prLabel(pr.url)} on GitHub`}>
+              {`${pr.owner}/${pr.repo} ${prLabel(pr.url)}`}
             </ExternalLink>
-            <Text style={styles.text}>Checks: {checkSummary(snapshot)}</Text>
-            <Text style={styles.text}>Review: {reviewDecisionText(snapshot)}</Text>
-            <Text style={styles.text}>Merge: {mergeabilityText(snapshot)}</Text>
-            <Text style={styles.muted}>Last checked {timeAgo(state.lastPolledAt)}</Text>
+            {state?.pr ? (
+              <>
+                <Text style={styles.text}>Checks: {checkSummary(snapshot)}</Text>
+                <Text style={styles.text}>Review: {reviewDecisionText(snapshot)}</Text>
+                <Text style={styles.text}>Merge: {mergeabilityText(snapshot)}</Text>
+                <Text style={styles.muted}>Last checked {timeAgo(state.lastPolledAt)}</Text>
+              </>
+            ) : (
+              <Text style={styles.muted}>Turn on to watch this pull request.</Text>
+            )}
           </View>
+        ) : found.error ? (
+          <Text style={styles.danger}>{errorMessage(found.error)}</Text>
         ) : (
           <Text style={styles.muted}>
-            Turn on to watch this branch's pull request, or run /autofix with a PR URL.
+            {found.isPending
+              ? "Looking for this branch's pull request..."
+              : "No pull request for this branch yet. Open one, or run /autofix with a PR URL."}
           </Text>
         )}
 

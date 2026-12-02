@@ -6,6 +6,7 @@ import {
   checkNowRpc,
   disableRpc,
   enableRpc,
+  findPrRpc,
   listRpc,
   statusRpc,
 } from "./shared/rpc";
@@ -19,6 +20,10 @@ export default function contribute(server: PluginServerContext) {
   server.handle(statusRpc, async ({ agentId }, { paseo }) => {
     await watcher.use(paseo);
     return watcher.status(agentId);
+  });
+  server.handle(findPrRpc, async ({ agentId }, { paseo }) => {
+    await watcher.use(paseo);
+    return watcher.findPr(agentId);
   });
   server.handle(enableRpc, async ({ agentId, prUrl }, { paseo }) => {
     await watcher.use(paseo);

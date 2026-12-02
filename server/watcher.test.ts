@@ -239,6 +239,19 @@ test("enable without a PR fails clearly and persists nothing", async (t) => {
   assert.equal(h.metadata.get("a1")?.[WATCH_STATE_METADATA_KEY], undefined);
 });
 
+test("findPr reports the branch PR without enabling, and null when there is none", async (t) => {
+  const h = harness();
+  t.after(() => h.watcher.dispose());
+  await h.watcher.use(h.paseo);
+  assert.equal((await h.watcher.findPr("a1"))?.url, PR.url);
+  assert.equal(await h.watcher.status("a1"), null);
+
+  const none = harness({ pr: null });
+  t.after(() => none.watcher.dispose());
+  await none.watcher.use(none.paseo);
+  assert.equal(await none.watcher.findPr("a1"), null);
+});
+
 test("gh unavailable sets status error with the fix and notifies; transient errors keep watching", async (t) => {
   const h = harness();
   t.after(() => h.watcher.dispose());
