@@ -1,0 +1,8 @@
+{
+  "id": "auto-fix",
+  "media": [],
+  "requirements": {
+    "paseo": ">=0.18.0"
+  },
+  "name": "Auto-fix"
+}

@@ -1,0 +1,116 @@
+# Auto-fix: behaviour specification
+
+Auto-fix is a Paseo plugin (id `auto-fix`) that keeps an agent's pull request moving. Once enabled for an agent whose branch has an open PR, it watches the PR and, whenever the agent is idle, prompts that agent to fix failing CI, address review feedback and resolve merge conflicts. It stops when the PR is merged or closed.
+
+This document is the source of truth for behaviour. The data contracts live in `shared/`; where this document and a schema disagree, raise it rather than guessing.
+
+## Module ownership
+
+| Path | Owner | Purpose |
+| --- | --- | --- |
+| `shared/types.ts` | scaffold | `PrRef`, `PrSnapshot`, `AutofixEvent`, `WatchState` |
+| `shared/settings.ts` | scaffold | Settings document `autofix` |
+| `shared/rpc.ts` | scaffold | RPCs `autofix.*` and the `autofix.changes` subscription |
+| `shared/timeline.ts` | scaffold | Timeline row `autofix-event`, version 1 |
+| `server/github.ts`, `server/diff.ts` | github | `gh` access and snapshot diffing |
+| `server/watcher.ts`, `server/store.ts`, `server/prompts.ts` | engine | Polling, queueing, loop guard, persistence, prompts |
+| `index.client.tsx`, `client/` | ui | Composer pill, slash command, settings screen, timeline renderer |
+
+Change a `shared/` contract only by agreement, because every author compiles against it.
+
+## Enabling
+
+Auto-fix is enabled per agent, in one of three ways:
+
+1. The Auto-fix toggle in the agent's composer pill.
+2. The `/autofix` slash command. `/autofix` enables it for the current branch's PR, `/autofix <PR URL>` enables it for that PR, and `/autofix off` disables it.
+3. Automatically, when the setting `autoEnableOnPrDetected` is on and an open PR is detected for the agent's branch.
+
+The PR is resolved from the branch checked out in the agent's working directory with `gh pr view`, or from an explicit URL. If no PR exists, enabling fails with a clear message and nothing is persisted as enabled.
+
+Disabling stops polling and keeps the state (with `enabled: false`) so history stays visible.
+
+## Polling and persistence
+
+While enabled, Auto-fix polls the PR every `pollIntervalSeconds` (default 60, minimum 15). Each watched agent has one timer. All agents share one concurrency limiter for `gh` calls so many watched agents cannot flood GitHub.
+
+Each poll fetches a full `PrSnapshot`, compares it with the previous one (`detectEvents`), and acts on the resulting events.
+
+The whole `WatchState` is persisted in the agent's metadata under the key `auto-fix.state`, so watching resumes after a daemon restart or plugin reload. On start, the plugin restores every stored state and restarts the timers of enabled, unfinished ones. Stored data is validated against `WatchStateSchema`; invalid data is treated as absent.
+
+## Triggers
+
+Each trigger can be switched off in settings (`triggers.*`).
+
+### CI failures (`triggers.ci`)
+
+Auto-fix acts on CI only once it has settled: no check on the current head commit is queued, pending or in progress, and at least one check has failed (`failure`, `timed_out`, `cancelled` or `action_required`). It then fetches the failed logs (`gh run view <run> --log-failed`), truncates them, and includes them in the prompt.
+
+A new push changes the head SHA, which resets settling: Auto-fix waits for the new head's checks to settle before acting again. When all checks on a head pass, a `checks_passed` event is recorded (no prompt).
+
+### Reviews (`triggers.changesRequested`, `triggers.reviewComments`, `triggers.issueComments`)
+
+Auto-fix acts on:
+
+- A new review with state `CHANGES_REQUESTED`.
+- New unresolved review threads, or new comments in existing unresolved threads, written by someone other than the authenticated user.
+- New PR conversation comments from others, only when `triggers.issueComments` is on (off by default).
+
+Bot authors are skipped when `ignoreBotComments` is on.
+
+The prompt asks the agent to:
+
+1. Evaluate each point on its merits. Fix the valid ones; do not make changes it disagrees with merely because a reviewer asked.
+2. Reply in each thread with what changed, or why no change was made (when `replyToThreads` is on).
+3. Resolve the threads it addressed (when `resolveThreads` is on).
+4. After pushing, re-request review from the reviewers who requested changes (when `reRequestReview` is on).
+
+Replies must not include any AI attribution footer or signature.
+
+### Merge conflicts (`triggers.mergeConflicts`)
+
+When `mergeable` is `CONFLICTING`, Auto-fix asks the agent to merge the base branch into the PR branch, resolve the conflicts, run the project's checks, and push. It must not force push or rewrite history. `UNKNOWN` mergeability is not a conflict; GitHub is still computing it.
+
+## Delivery and batching
+
+Auto-fix never interrupts a running turn. If the agent is idle when events are detected, Auto-fix sends one prompt covering all of them and sets status `fixing`. If the agent is running, the events are added to `pendingEvents` (status `queued`) and delivered together in one prompt when the agent next goes idle (the `agent.turn.after` hook). Events whose keys are already queued are not queued twice.
+
+A prompt is built by `buildPrompt` from the batch, the state and the settings, with `customInstructions` appended.
+
+## Loop guard
+
+Each event has a signature (`signatureOf`) that is identical for repeats of the same problem, for example a CI failure with the same set of failing check names. `attempts` counts prompts per signature. When a signature has been prompted `maxAttemptsPerSignature` times (default 3) and the problem is still there, Auto-fix records a `paused` history entry, sets status `paused`, notifies the user, and stops prompting for that signature. Other signatures keep working. Re-enabling Auto-fix clears the attempts.
+
+## Ignoring our own activity
+
+Auto-fix ignores comments and reviews written by the authenticated `gh` user (`selfLogin`), so the agent's own replies do not trigger new prompts. Every prompted or skipped event key is added to `handledKeys`, and events with a handled key are never returned again.
+
+## Stopping
+
+- PR merged or closed: status `done`, notify the user, stop polling.
+- Agent archived (`agent.archive.after`): stop polling and drop the timer.
+- Plugin stopped or reloaded: clear all timers in cleanup; states stay persisted.
+
+## Visibility
+
+- Every action (prompted, skipped, paused) appends a timeline row of kind `autofix-event`, version 1, to the agent's timeline, with the event, the action, a one-line summary and the PR URL. It is also recorded in `history` (last 50 entries, oldest first).
+- When `notify` is on, Auto-fix sends a Paseo notification (`server.notifications.send`, Paseo 0.18 or later) for paused, done and needs-attention (for example an error the user must fix). Notifications open the agent.
+- Clients follow state through the `autofix.changes` subscription and the `autofix.*` RPCs.
+
+## Statuses
+
+| Status | Meaning |
+| --- | --- |
+| `idle` | Enabled, no PR activity needing action yet (first poll pending) |
+| `watching` | Polling, nothing to do |
+| `queued` | Events waiting for the agent to go idle |
+| `fixing` | A prompt was sent and the agent is working on it |
+| `paused` | The loop guard stopped a signature; needs the user |
+| `done` | PR merged or closed |
+| `error` | Auto-fix cannot continue; `statusDetail` says how to fix it |
+
+## Errors
+
+- `gh` missing or not authenticated: status `error` with the fix in `statusDetail` (for example "Run gh auth login"), notify, stop polling until re-enabled or checked.
+- Transient `gh` failures (network, rate limits, 5xx): retry with exponential backoff, capped, and record `lastError`. After the cap, keep polling at the normal interval.
+- Never log tokens or credentials.
