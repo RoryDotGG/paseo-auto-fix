@@ -92,3 +92,5 @@ paseo plugin logs auto-fix
 ## Licence
 
 MIT. See [LICENSE](LICENSE).
+
+The icon in `assets/icon.png` uses the [Lucide](https://lucide.dev) Wrench glyph, ISC licence.
