@@ -4,7 +4,7 @@ import type {
   PluginClientContext,
 } from "@getpaseo/plugin/client";
 import { checkSummary, statusHint } from "./client/format";
-import { PillIcon, PillPopover } from "./client/pill";
+import { AutofixPanel, PillIcon } from "./client/pill";
 import { AutofixSettingsScreen } from "./client/settings";
 import { announce, clearStates, getState, onStateChange, putState } from "./client/state";
 import { AutofixEventCard } from "./client/timeline";
@@ -12,6 +12,7 @@ import { changesSubscription, checkNowRpc, disableRpc, enableRpc, listRpc } from
 import { TIMELINE_KIND, TIMELINE_VERSION, TimelineDataSchema } from "./shared/timeline";
 import type { WatchState } from "./shared/types";
 
+const PANEL_ID = "auto-fix";
 const PR_URL = /^https?:\/\/\S+\/pull\/\d+/;
 
 // The visible label is always "Auto-fix" so it fits the composer track; the icon shows the
@@ -49,6 +50,7 @@ export default function contribute(client: PluginClientContext) {
     if (pills.get(agent.id)?.workspaceId === agent.workspaceId) return;
     removePill(agent.id);
     const title = pillTitle(getState(agent.id));
+    const target = { workspaceId: agent.workspaceId, agentId: agent.id };
     const pill = client.addComposerPill({
       id: "auto-fix",
       workspaceId: agent.workspaceId,
@@ -57,7 +59,7 @@ export default function contribute(client: PluginClientContext) {
         title,
         icon: PillIcon,
         label: "Auto-fix",
-        behavior: { kind: "popover", Content: PillPopover },
+        behavior: { kind: "action", onPress: () => client.openPanel(PANEL_ID, target) },
       },
     });
     pills.set(agent.id, { workspaceId: agent.workspaceId, title, pill });
@@ -139,6 +141,13 @@ export default function contribute(client: PluginClientContext) {
     },
   });
 
+  const removePanel = client.addAgentPanel({
+    id: PANEL_ID,
+    title: "Auto-fix",
+    icon: "Wrench",
+    Component: AutofixPanel,
+  });
+
   const removeRenderer = client.addTimelineRenderer({
     kind: TIMELINE_KIND,
     version: TIMELINE_VERSION,
@@ -160,6 +169,7 @@ export default function contribute(client: PluginClientContext) {
     for (const agentId of [...pills.keys()]) removePill(agentId);
     removeSlash();
     removeCommand();
+    removePanel();
     removeRenderer();
     removeSettings();
     clearStates();

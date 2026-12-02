@@ -29,7 +29,7 @@ Or paste `github:RoryDotGG/paseo-auto-fix` into **Settings > Plugins > Plugin so
 
 ## Usage
 
-- **Composer pill.** The Auto-fix pill above an agent's composer shows the status and opens a popover to turn it on or off.
+- **Composer pill.** The Auto-fix pill above an agent's composer shows the status and opens an Auto-fix tab beside the agent with the on or off switch, PR, checks and recent activity.
 - **Slash command.**
   - `/autofix` watches the PR of the agent's current branch.
   - `/autofix <PR URL>` watches a specific PR.
