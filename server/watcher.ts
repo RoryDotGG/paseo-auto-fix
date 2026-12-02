@@ -287,6 +287,7 @@ export function createWatcher(server: PluginServerContext, deps: WatcherDeps = d
       const snapshot = await gh(() => deps.fetchSnapshot(state.cwd, pr));
       const events = deps.detectEvents(state.lastSnapshot, snapshot, {
         selfLogin,
+        baseRef: pr.baseRef,
         settings,
         handledKeys: state.handledKeys,
       });
