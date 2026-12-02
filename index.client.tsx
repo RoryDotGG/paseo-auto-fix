@@ -3,7 +3,7 @@ import type {
   PluginButtonRegistration,
   PluginClientContext,
 } from "@getpaseo/plugin/client";
-import { shortCheckSummary, statusHint } from "./client/format";
+import { checkSummary, failingSummary, statusHint } from "./client/format";
 import { PillIcon, PillPopover } from "./client/pill";
 import { AutofixSettingsScreen } from "./client/settings";
 import { announce, clearStates, getState, onStateChange, putState } from "./client/state";
@@ -14,11 +14,17 @@ import type { WatchState } from "./shared/types";
 
 const PR_URL = /^https?:\/\/\S+\/pull\/\d+/;
 
-function pillLabel(state: WatchState | null): string {
+// The label stays short so it fits the composer track; the icon shows the status and the
+// title (accessible label and tooltip) carries the full text.
+function pillText(state: WatchState | null): { label: string; title: string } {
   const hint = statusHint(state);
-  if (hint === "off") return "Auto-fix";
-  const checks = state?.enabled ? shortCheckSummary(state.lastSnapshot) : null;
-  return checks ? `Auto-fix · ${hint} · ${checks}` : `Auto-fix · ${hint}`;
+  if (!state?.enabled) return { label: "Auto-fix", title: "Auto-fix: off" };
+  const failing = failingSummary(state.lastSnapshot);
+  const pr = state.pr ? `, PR #${state.pr.number}` : "";
+  return {
+    label: failing ? `Auto-fix · ${failing}` : "Auto-fix",
+    title: `Auto-fix: ${hint}${pr}, checks: ${checkSummary(state.lastSnapshot)}`,
+  };
 }
 
 function prName(state: WatchState): string {
@@ -39,7 +45,7 @@ async function disable(rpc: Rpc, agentId: string) {
 }
 
 export default function contribute(client: PluginClientContext) {
-  const pills = new Map<string, { workspaceId: string; label: string; pill: PluginButtonRegistration }>();
+  const pills = new Map<string, { workspaceId: string; text: string; pill: PluginButtonRegistration }>();
   const lifetime = new AbortController();
 
   const addPill = (agent: { id: string; workspaceId?: string | null; archivedAt?: string | null }) => {
@@ -47,19 +53,19 @@ export default function contribute(client: PluginClientContext) {
     if (!agent.workspaceId || agent.archivedAt) return removePill(agent.id);
     if (pills.get(agent.id)?.workspaceId === agent.workspaceId) return;
     removePill(agent.id);
-    const label = pillLabel(getState(agent.id));
+    const { label, title } = pillText(getState(agent.id));
     const pill = client.addComposerPill({
       id: "auto-fix",
       workspaceId: agent.workspaceId,
       agentId: agent.id,
       button: {
-        title: "Auto-fix",
+        title,
         icon: PillIcon,
         label,
         behavior: { kind: "popover", Content: PillPopover },
       },
     });
-    pills.set(agent.id, { workspaceId: agent.workspaceId, label, pill });
+    pills.set(agent.id, { workspaceId: agent.workspaceId, text: label + title, pill });
   };
   const removePill = (agentId: string) => {
     pills.get(agentId)?.pill.remove();
@@ -68,10 +74,10 @@ export default function contribute(client: PluginClientContext) {
 
   const stopLabels = onStateChange(() => {
     for (const [agentId, entry] of pills) {
-      const label = pillLabel(getState(agentId));
-      if (label === entry.label) continue;
-      entry.label = label;
-      entry.pill.update({ label });
+      const { label, title } = pillText(getState(agentId));
+      if (label + title === entry.text) continue;
+      entry.text = label + title;
+      entry.pill.update({ label, title });
     }
   });
 
