@@ -3,7 +3,7 @@
   "name": "Auto-fix",
   "description": "Watches an agent's GitHub pull request and prompts it to fix failing CI, review feedback and merge conflicts.",
   "icon": "assets/icon.png",
-  "media": [],
+  "media": ["assets/screenshot.png"],
   "requirements": {
     "paseo": ">=0.18.0"
   }
