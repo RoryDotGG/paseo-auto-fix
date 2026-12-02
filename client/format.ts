@@ -19,12 +19,6 @@ export function checkCounts(snapshot: PrSnapshot | null) {
   return counts;
 }
 
-/** "N failing" for the pill label, or null when no check is failing. */
-export function failingSummary(snapshot: PrSnapshot | null): string | null {
-  const { failed } = checkCounts(snapshot);
-  return failed > 0 ? `${failed} failing` : null;
-}
-
 export function checkSummary(snapshot: PrSnapshot | null): string {
   const { failed, pending, passed, total } = checkCounts(snapshot);
   if (!snapshot) return "Not checked yet";
