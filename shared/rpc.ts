@@ -27,7 +27,7 @@ export const disableRpc = defineRpc({
 
 /** Poll the PR now instead of waiting for the next tick. */
 export const checkNowRpc = defineRpc({
-  name: "autofix.checkNow",
+  name: "autofix.check-now",
   input: agentInput,
   output: WatchStateSchema,
 });
