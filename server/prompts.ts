@@ -117,8 +117,11 @@ export function buildPrompt(
         "Resolve each thread you addressed: `gh api graphql -f query='mutation($id:ID!){resolveReviewThread(input:{threadId:$id}){thread{id}}}' -f id=THREAD_ID`. Leave threads you disagree with open.",
       );
     }
+    // GitHub cannot re-request review from a bot ("Could not resolve user"), so list people only.
+    const bots = new Set(snap?.reviews.filter((r) => r.authorIsBot).map((r) => r.author));
     const reviewers = new Set(changes.map((c) => c.reviewer));
     for (const r of snap?.reviews ?? []) if (r.state === "CHANGES_REQUESTED") reviewers.add(r.author);
+    for (const bot of bots) reviewers.delete(bot);
     if (settings.reRequestReview && reviewers.size) {
       steps.push(
         `After pushing, re-request review from the reviewers who requested changes: \`gh pr edit ${pr?.number ?? ""} --add-reviewer ${[...reviewers].join(",")}\`.`,

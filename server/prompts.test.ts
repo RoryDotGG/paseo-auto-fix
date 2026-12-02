@@ -52,3 +52,17 @@ test("CI prompt caps long logs and keeps their tail", () => {
   assert.match(prompt, /- test: failure/);
   assert.match(prompt, /root cause/);
 });
+
+test("re-request review lists only human reviewers and is omitted when only bots requested changes", () => {
+  const bot = { id: "rv2", author: "github-actions", authorIsBot: true, state: "CHANGES_REQUESTED", body: "Lint", submittedAt: "t" };
+  const botEvent = { kind: "changes_requested" as const, key: "rv2", detectedAt: "t", reviewId: "rv2", reviewer: "github-actions", body: "Lint" };
+  const mixed = { ...state, lastSnapshot: { ...state.lastSnapshot!, reviews: [...state.lastSnapshot!.reviews, bot] } };
+  const prompt = buildPrompt([botEvent], mixed, DEFAULT_SETTINGS, {});
+  assert.match(prompt, /--add-reviewer alice`/);
+  assert.doesNotMatch(prompt, /github-actions`|,github-actions/);
+
+  const botsOnly = { ...state, lastSnapshot: { ...state.lastSnapshot!, reviews: [bot] } };
+  const quiet = buildPrompt([botEvent], botsOnly, DEFAULT_SETTINGS, {});
+  assert.doesNotMatch(quiet, /--add-reviewer|re-request review/);
+  assert.match(quiet, /on its merits/);
+});
