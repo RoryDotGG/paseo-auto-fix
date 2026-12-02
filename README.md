@@ -66,7 +66,7 @@ Auto-fix reads the PR's state, checks, failed job logs, reviews, review threads 
 ## Known limits
 
 - After a daemon restart or plugin reload, watching resumes on the plugin's first contact with Paseo (for example when the app connects, or an agent starts or ends a turn), not at the moment the daemon starts.
-- Large PRs are read partially: up to 100 checks, the latest 100 reviews, 100 review threads with their latest 50 comments each, and the latest 100 conversation comments. Failed logs are cut to about 12 KB.
+- Large PRs are read partially: up to 100 checks, the latest 100 reviews, the latest 100 review threads with their latest 50 comments each, and the latest 100 conversation comments. Failed logs are cut to about 12 KB.
 - A CI failure on an unchanged commit is prompted once; a new push re-arms it.
 - GitHub cannot re-request review from bot accounts, so bot reviewers are left out of the re-request step.
 - The compact (phone or narrow window) layout and operating system notification banners have not been verified.
