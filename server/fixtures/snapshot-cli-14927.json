@@ -1,0 +1,477 @@
+{
+  "data": {
+    "repository": {
+      "pullRequest": {
+        "state": "OPEN",
+        "isDraft": true,
+        "headRefOid": "d43c4e3ad3c34332c803a568f85f116e3ee58f19",
+        "mergeable": "MERGEABLE",
+        "mergeStateStatus": "BLOCKED",
+        "reviewDecision": "REVIEW_REQUIRED",
+        "commits": {
+          "nodes": [
+            {
+              "commit": {
+                "statusCheckRollup": {
+                  "contexts": {
+                    "nodes": [
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDODKw3uc8AAAAdYyicOw",
+                        "name": "label-external",
+                        "status": "COMPLETED",
+                        "conclusion": "SKIPPED",
+                        "detailsUrl": "https://github.com/cli/cli/actions/runs/41722208901/job/126217657403",
+                        "startedAt": "2026-11-03T21:29:09Z",
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 41722208901
+                          }
+                        }
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDODKw3uc8AAAAdYufG9Q",
+                        "name": "CodeQL-Build (go, manual, ./.github/codeql/codeql-config.yml)",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://github.com/cli/cli/actions/runs/41721000240/job/126213408501",
+                        "startedAt": "2026-11-03T21:21:08Z",
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 41721000240
+                          }
+                        }
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDODKw3uc8AAAAdYt-u2w",
+                        "name": "lint",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://github.com/cli/cli/actions/runs/41720843855/job/126212878043",
+                        "startedAt": "2026-11-03T21:20:09Z",
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 41720843855
+                          }
+                        }
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDODKw3uc8AAAAdYt_NOg",
+                        "name": "label-external / label_issues",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://github.com/cli/cli/actions/runs/41720845088/job/126212885818",
+                        "startedAt": "2026-11-03T21:20:09Z",
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 41720845088
+                          }
+                        }
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDODKw3uc8AAAAdYt-wCw",
+                        "name": "build (ubuntu-latest)",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://github.com/cli/cli/actions/runs/41720844033/job/126212878347",
+                        "startedAt": "2026-11-03T21:20:09Z",
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 41720844033
+                          }
+                        }
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDODKw3uc8AAAAdYt-wYA",
+                        "name": "build (windows-latest)",
+                        "status": "COMPLETED",
+                        "conclusion": "FAILURE",
+                        "detailsUrl": "https://github.com/cli/cli/actions/runs/41720844033/job/126212878432",
+                        "startedAt": "2026-11-03T21:20:11Z",
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 41720844033
+                          }
+                        }
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDODKw3uc8AAAAdYufFjQ",
+                        "name": "CodeQL-Build (actions, none, security-and-quality)",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://github.com/cli/cli/actions/runs/41721000240/job/126213408141",
+                        "startedAt": "2026-11-03T21:21:07Z",
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 41721000240
+                          }
+                        }
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDODKw3uc8AAAAdYt-uWQ",
+                        "name": "build (macos-latest)",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://github.com/cli/cli/actions/runs/41720844033/job/126212877913",
+                        "startedAt": "2026-11-03T21:20:12Z",
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 41720844033
+                          }
+                        }
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDODKw3uc8AAAAdYyigkw",
+                        "name": "close-from-default-branch",
+                        "status": "COMPLETED",
+                        "conclusion": "SKIPPED",
+                        "detailsUrl": "https://github.com/cli/cli/actions/runs/41722208901/job/126217658515",
+                        "startedAt": "2026-11-03T21:29:09Z",
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 41722208901
+                          }
+                        }
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDODKw3uc8AAAAdYt_YSA",
+                        "name": "close-from-default-branch / close-from-default-branch",
+                        "status": "COMPLETED",
+                        "conclusion": "SKIPPED",
+                        "detailsUrl": "https://github.com/cli/cli/actions/runs/41720845088/job/126212888648",
+                        "startedAt": "2026-11-03T21:20:07Z",
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 41720845088
+                          }
+                        }
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDODKw3uc8AAAAdYt-soQ",
+                        "name": "govulncheck",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://github.com/cli/cli/actions/runs/41720843855/job/126212877473",
+                        "startedAt": "2026-11-03T21:20:08Z",
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 41720843855
+                          }
+                        }
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDODKw3uc8AAAAdYt-vyw",
+                        "name": "integration-tests (ubuntu-latest)",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://github.com/cli/cli/actions/runs/41720844033/job/126212878283",
+                        "startedAt": "2026-11-03T21:20:09Z",
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 41720844033
+                          }
+                        }
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDODKw3uc8AAAAdYt-wBw",
+                        "name": "integration-tests (windows-latest)",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://github.com/cli/cli/actions/runs/41720844033/job/126212878343",
+                        "startedAt": "2026-11-03T21:20:08Z",
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 41720844033
+                          }
+                        }
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDODKw3uc8AAAAdYt-vuw",
+                        "name": "integration-tests (macos-latest)",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://github.com/cli/cli/actions/runs/41720844033/job/126212878267",
+                        "startedAt": "2026-11-03T21:20:08Z",
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 41720844033
+                          }
+                        }
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDODKw3uc8AAAAdYt_V7g",
+                        "name": "check-requirements / check-requirements",
+                        "status": "COMPLETED",
+                        "conclusion": "SKIPPED",
+                        "detailsUrl": "https://github.com/cli/cli/actions/runs/41720845088/job/126212888046",
+                        "startedAt": "2026-11-03T21:20:07Z",
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 41720845088
+                          }
+                        }
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDODKw3uc8AAAAdYyln8Q",
+                        "name": "check-requirements / check-requirements",
+                        "status": "COMPLETED",
+                        "conclusion": "SKIPPED",
+                        "detailsUrl": "https://github.com/cli/cli/actions/runs/41722208901/job/126217709553",
+                        "startedAt": "2026-11-03T21:29:15Z",
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 41722208901
+                          }
+                        }
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDODKw3uc8AAAAdYt_WHg",
+                        "name": "check-requirements / close-unmet-requirements",
+                        "status": "COMPLETED",
+                        "conclusion": "SKIPPED",
+                        "detailsUrl": "https://github.com/cli/cli/actions/runs/41720845088/job/126212888094",
+                        "startedAt": "2026-11-03T21:20:07Z",
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 41720845088
+                          }
+                        }
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDODKw3uc8AAAAdYymfig",
+                        "name": "check-requirements / close-unmet-requirements",
+                        "status": "COMPLETED",
+                        "conclusion": "SKIPPED",
+                        "detailsUrl": "https://github.com/cli/cli/actions/runs/41722208901/job/126217723786",
+                        "startedAt": "2026-11-03T21:29:17Z",
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 41722208901
+                          }
+                        }
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDODKw3uc8AAAAdYt_Xyw",
+                        "name": "close-unmet-requirements",
+                        "status": "COMPLETED",
+                        "conclusion": "SKIPPED",
+                        "detailsUrl": "https://github.com/cli/cli/actions/runs/41720845088/job/126212888523",
+                        "startedAt": "2026-11-03T21:20:07Z",
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 41720845088
+                          }
+                        }
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDODKw3uc8AAAAdYylVww",
+                        "name": "close-unmet-requirements",
+                        "status": "COMPLETED",
+                        "conclusion": "SKIPPED",
+                        "detailsUrl": "https://github.com/cli/cli/actions/runs/41722208901/job/126217704899",
+                        "startedAt": "2026-11-03T21:29:14Z",
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 41722208901
+                          }
+                        }
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDODKw3uc8AAAAdYt_XxA",
+                        "name": "close-no-help-wanted",
+                        "status": "COMPLETED",
+                        "conclusion": "SKIPPED",
+                        "detailsUrl": "https://github.com/cli/cli/actions/runs/41720845088/job/126212888516",
+                        "startedAt": "2026-11-03T21:20:07Z",
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 41720845088
+                          }
+                        }
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDODKw3uc8AAAAdYyie1A",
+                        "name": "close-no-help-wanted",
+                        "status": "COMPLETED",
+                        "conclusion": "SKIPPED",
+                        "detailsUrl": "https://github.com/cli/cli/actions/runs/41722208901/job/126217658068",
+                        "startedAt": "2026-11-03T21:29:09Z",
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 41722208901
+                          }
+                        }
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDODKw3uc8AAAAdYt_Y_w",
+                        "name": "ready-for-review",
+                        "status": "COMPLETED",
+                        "conclusion": "SKIPPED",
+                        "detailsUrl": "https://github.com/cli/cli/actions/runs/41720845088/job/126212888831",
+                        "startedAt": "2026-11-03T21:20:07Z",
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 41720845088
+                          }
+                        }
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDODKw3uc8AAAAdYymBrw",
+                        "name": "ready-for-review",
+                        "status": "COMPLETED",
+                        "conclusion": "SKIPPED",
+                        "detailsUrl": "https://github.com/cli/cli/actions/runs/41722208901/job/126217716143",
+                        "startedAt": "2026-11-03T21:29:16Z",
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 41722208901
+                          }
+                        }
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDODKw3uc8AAAAdYvBsgg",
+                        "name": "CodeQL",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://github.com/cli/cli/runs/126213975170",
+                        "startedAt": "2026-11-03T21:22:08Z",
+                        "checkSuite": {
+                          "workflowRun": null
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "reviews": {
+          "nodes": [
+            {
+              "id": "PRR_kwDODKw3uc8AAAABV05USg",
+              "author": {
+                "login": "copilot-pull-request-reviewer",
+                "__typename": "Bot"
+              },
+              "state": "COMMENTED",
+              "body": "<!-- ccr-overview-v2 -->\n\n### 🟡 Changes recommended\n\nOffline fixtures still access the operator’s native keyring, while ",
+              "submittedAt": "2026-11-03T21:27:59Z"
+            }
+          ]
+        },
+        "reviewThreads": {
+          "nodes": [
+            {
+              "id": "PRRT_kwDODKw3uc6zVtCM",
+              "isResolved": false,
+              "isOutdated": false,
+              "path": "script/identity-e2e/fixture_test.go",
+              "line": 133,
+              "comments": {
+                "nodes": [
+                  {
+                    "id": "PRRC_kwDODKw3uc8AAAABCeAJ4Q",
+                    "author": {
+                      "login": "copilot-pull-request-reviewer",
+                      "__typename": "Bot"
+                    },
+                    "body": "🛑 Requirement: Enforce keyring isolation for the offline fixtures.\n\nPutting a security shim on PATH does not isolate mac",
+                    "createdAt": "2026-11-03T21:27:58Z"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "PRRT_kwDODKw3uc6zVtCs",
+              "isResolved": false,
+              "isOutdated": false,
+              "path": "acceptance/acceptance_test.go",
+              "line": 939,
+              "comments": {
+                "nodes": [
+                  {
+                    "id": "PRRC_kwDODKw3uc8AAAABCeAKFQ",
+                    "author": {
+                      "login": "copilot-pull-request-reviewer",
+                      "__typename": "Bot"
+                    },
+                    "body": "🛑 Requirement: Keep the ordinary full acceptance run usable without ghdebug\n\nAn unfiltered acceptance run with a user-ca",
+                    "createdAt": "2026-11-03T21:27:58Z"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "PRRT_kwDODKw3uc6zVtDM",
+              "isResolved": false,
+              "isOutdated": false,
+              "path": "acceptance/testdata/identity/identity-lifecycle.txtar",
+              "line": 23,
+              "comments": {
+                "nodes": [
+                  {
+                    "id": "PRRC_kwDODKw3uc8AAAABCeAKTw",
+                    "author": {
+                      "login": "copilot-pull-request-reviewer",
+                      "__typename": "Bot"
+                    },
+                    "body": "🛑 Requirement: Preserve the configured API gateway when isolating the lifecycle\n\nWhen GH_ACCEPTANCE_API_HOST is set, sha",
+                    "createdAt": "2026-11-03T21:27:59Z"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "PRRT_kwDODKw3uc6zVtDx",
+              "isResolved": false,
+              "isOutdated": false,
+              "path": "pkg/cmd/version/version.go",
+              "line": 31,
+              "comments": {
+                "nodes": [
+                  {
+                    "id": "PRRC_kwDODKw3uc8AAAABCeAKkw",
+                    "author": {
+                      "login": "copilot-pull-request-reviewer",
+                      "__typename": "Bot"
+                    },
+                    "body": "🛑 Requirement: Test the real keyring-isolation capability output.\n\nThe existing version tests call the lower-level forma",
+                    "createdAt": "2026-11-03T21:27:59Z"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "comments": {
+          "nodes": []
+        }
+      }
+    }
+  }
+}
