@@ -1,7 +1,17 @@
 {
   "name": "paseo-auto-fix",
   "private": true,
-  "version": "0.0.0",
+  "version": "0.1.0",
+  "description": "Watches an agent's GitHub pull request and prompts it to fix failing CI, review feedback and merge conflicts.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/RoryDotGG/paseo-auto-fix.git"
+  },
+  "homepage": "https://github.com/RoryDotGG/paseo-auto-fix#readme",
+  "bugs": {
+    "url": "https://github.com/RoryDotGG/paseo-auto-fix/issues"
+  },
   "files": [
     "paseo-plugin.json",
     "OVERVIEW.md",
@@ -11,8 +21,11 @@
     "index.server.ts",
     "index.server.tsx",
     "client/",
-    "server/",
-    "shared/"
+    "shared/",
+    "server/*.ts",
+    "!server/*.test.ts",
+    "README.md",
+    "LICENSE"
   ],
   "scripts": {
     "typecheck": "tsc --noEmit",

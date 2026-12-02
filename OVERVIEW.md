@@ -4,7 +4,7 @@ Auto-fix keeps an agent's pull request moving. Turn it on for an agent whose bra
 
 Auto-fix polls the PR with the GitHub CLI (`gh`) every minute by default. It waits for CI on the latest commit to finish before acting, and includes the tail of the failed logs in the prompt. Review feedback is passed on thread by thread. The agent is asked to judge each point on its merits, reply in the thread, resolve what it addressed and re-request review. For merge conflicts it is asked to merge the base branch in, never force push or rewrite history.
 
-Auto-fix never interrupts a running turn. Updates that arrive while the agent works are delivered together, in one prompt, when the turn ends. If the same problem keeps coming back after three prompts, Auto-fix pauses it and notifies you. Re-enabling Auto-fix lets it try again.
+Auto-fix never interrupts a running turn. Updates that arrive while the agent works are delivered together, in one prompt, when the turn ends. If the same problem keeps coming back after three prompts, Auto-fix pauses it and notifies you. It resumes once the problem clears, or when you turn Auto-fix off and on again.
 
 Each action appears as a row in the agent's timeline, and Paseo notifications tell you when Auto-fix pauses, finishes or needs your attention.
 
@@ -25,7 +25,7 @@ Turn Auto-fix on from the Auto-fix pill in an agent's composer or with `/autofix
 
 ## What it reads and sends
 
-Auto-fix reads the PR's state, checks, failed job logs, reviews, review threads and comments from GitHub through `gh`. It sends prompts only to the agent it watches, and stores its state in that agent's metadata on your daemon. It does not post to GitHub itself; the agent does that when it follows the prompt.
+Auto-fix reads the PR's state, checks, failed job logs, reviews, review threads and comments from GitHub through `gh`. It sends prompts, which include that PR content, only to the agent it watches, so they reach that agent's provider. It stores its state in that agent's metadata on your daemon. It does not post to GitHub itself; the agent does that when it follows the prompt.
 
 ## Known limits
 
