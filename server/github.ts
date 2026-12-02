@@ -125,7 +125,7 @@ export async function fetchFailedLogs(
   for (const [runId, names] of runs) {
     let body: string;
     try {
-      body = await gh(cwd, ["run", "view", runId, "--log-failed", "-R", repo], 120_000);
+      body = cleanFailedLog(await gh(cwd, ["run", "view", runId, "--log-failed", "-R", repo], 120_000));
     } catch (error) {
       body = `(logs unavailable: ${error instanceof Error ? error.message : String(error)})`;
     }
@@ -316,6 +316,37 @@ export function parseSnapshot(json: SnapshotResponse, fetchedAt: string): PrSnap
     issueComments: pr.comments.nodes.map(comment),
     fetchedAt,
   };
+}
+
+const NOISE_STEP = /^(Post |Set up job$|Complete job$)/;
+
+/**
+ * Clean `gh run view --log-failed` output (lines are job<TAB>step<TAB>timestamp text) so the
+ * failing step survives tail truncation: drop runner setup and post-job cleanup, and strip the
+ * per-line prefix, writing "### <job>" when the job changes. When gh cannot map steps it labels
+ * every line "UNKNOWN STEP"; then a job's steps run from its first "##[group]Run " line until its
+ * first "Post job cleanup." line. Returns the input unchanged if nothing would be left.
+ */
+export function cleanFailedLog(log: string): string {
+  const phase = new Map<string, "setup" | "steps" | "post">();
+  const kept: string[] = [];
+  let lastJob: string | undefined;
+  for (const line of log.split("\n")) {
+    const [job = "", step = "", ...rest] = line.split("\t");
+    if (rest.length === 0 || NOISE_STEP.test(step)) continue;
+    const message = rest.join("\t").replace(/^\S+Z /, "");
+    if (step === "UNKNOWN STEP") {
+      let current = phase.get(job) ?? "setup";
+      if (current === "setup" && message.startsWith("##[group]Run ")) current = "steps";
+      if (message.startsWith("Post job cleanup.")) current = "post";
+      phase.set(job, current);
+      if (current !== "steps") continue;
+    }
+    if (job !== lastJob) kept.push(`### ${job}`);
+    lastJob = job;
+    kept.push(message);
+  }
+  return kept.length > 0 ? kept.join("\n") : log;
 }
 
 export interface LogSection {

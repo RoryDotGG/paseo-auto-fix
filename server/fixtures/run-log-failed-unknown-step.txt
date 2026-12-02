@@ -1,0 +1,170 @@
+build (windows-latest)	UNKNOWN STEP	﻿2026-11-03T21:20:12.3085509Z Current runner version: '2.338.2'
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:20:12.3127374Z ##[group]Runner Image Provisioner
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:20:12.3128130Z Hosted Compute Agent
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:20:12.3128552Z Version: 20261021.618
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:20:12.3129002Z Commit: 21505ad2541d5be6135ed84fc33697146cf75b8e
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:20:12.3129556Z Build Date: 2026-10-21T00:45:21Z
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:20:12.3130062Z Worker ID: {8c691561-14d4-4aa0-bed5-eb9544cfffb9}
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:20:12.3130627Z Region: mexicocentral
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:20:12.3131050Z Cloud: Azure
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:20:12.3131432Z ##[endgroup]
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:20:12.3132489Z ##[group]Operating System
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:20:12.3133001Z Microsoft Windows Server 2025
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:20:12.3133480Z 10.0.26100
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:20:12.3133871Z Datacenter
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:20:12.3134242Z ##[endgroup]
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:20:12.3134657Z ##[group]Runner Image
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:20:12.3135121Z Image: windows-2025-vs2026
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:20:12.3135569Z Version: 20261030.294.1
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:20:12.3136700Z Included Software: https://github.com/actions/runner-images/blob/win25-vs2026/20261030.294/images/windows/Windows2025-VS2026-Readme.md
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:20:12.3137923Z Image Release: https://github.com/actions/runner-images/releases/tag/win25-vs2026%2F20261030.294
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:20:12.3138705Z ##[endgroup]
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:20:12.3139490Z ##[group]GITHUB_TOKEN Permissions
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:20:12.3140883Z Contents: read
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:20:12.3141317Z Metadata: read
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:20:12.3141705Z ##[endgroup]
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:20:12.3143230Z Secret source: Actions
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:20:12.3143982Z Cache mode: write
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:20:12.3144463Z Prepare workflow directory
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:20:12.3437036Z Prepare all required actions
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:20:12.3492754Z Getting action download info
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:20:12.6034515Z Download action repository 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1' (SHA:3d3c42e5aac5ba805825da76410c181273ba90b1)
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:20:12.8006668Z Complete job name: build (windows-latest)
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:20:12.9638601Z ##[group]Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:20:12.9639602Z with:
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:20:12.9639906Z   repository: cli/cli
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:20:12.9643178Z   token: ***
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:20:12.9643491Z   ssh-strict: true
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:20:12.9643803Z   ssh-user: git
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:20:12.9644115Z   persist-credentials: true
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:20:12.9644466Z   clean: true
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:26:05.7046453Z ok  	github.com/cli/cli/v2/pkg/cmd/repo/list	1.220s
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:26:06.5313048Z ok  	github.com/cli/cli/v2/pkg/cmd/repo/read-dir	1.174s
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:26:06.9009132Z ok  	github.com/cli/cli/v2/pkg/cmd/repo/read-file	1.264s
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:26:06.9781812Z ok  	github.com/cli/cli/v2/pkg/cmd/repo/rename	1.122s
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:26:08.3686442Z ok  	github.com/cli/cli/v2/pkg/cmd/repo/setdefault	1.172s
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:26:08.6101655Z ok  	github.com/cli/cli/v2/pkg/cmd/repo/shared	1.063s
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:26:16.1735597Z ok  	github.com/cli/cli/v2/pkg/cmd/repo/sync	7.544s
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:26:16.1736188Z ok  	github.com/cli/cli/v2/pkg/cmd/repo/unarchive	1.112s
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:26:16.1736660Z ok  	github.com/cli/cli/v2/pkg/cmd/repo/view	1.506s
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:26:16.1737290Z --- FAIL: TestResetExperimentDetachesIntegrationWithoutDeletingAccounts (0.03s)
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:26:16.1739207Z     reset_experiment_test.go:22: 
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:26:16.1740890Z         	Error Trace:	D:/a/cli/cli/pkg/cmd/root/reset_experiment_test.go:22
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:26:16.1741769Z         	Error:      	Received unexpected error:
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:26:16.1742774Z         	            	persistent identities are not supported on Windows by this prototype
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:26:16.1743692Z         	Test:       	TestResetExperimentDetachesIntegrationWithoutDeletingAccounts
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:26:16.1744338Z Error: unknown flag: --anything
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:26:16.1744559Z 
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:26:16.1744691Z FAIL
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:26:16.1745017Z FAIL	github.com/cli/cli/v2/pkg/cmd/root	1.680s
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:26:16.1745477Z ?   	github.com/cli/cli/v2/pkg/cmd/ruleset	[no test files]
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:26:16.1745992Z ok  	github.com/cli/cli/v2/pkg/cmd/ruleset/check	1.071s
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:26:16.1746478Z ok  	github.com/cli/cli/v2/pkg/cmd/ruleset/list	1.126s
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:26:16.1746994Z ?   	github.com/cli/cli/v2/pkg/cmd/ruleset/shared	[no test files]
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:26:16.7122929Z ok  	github.com/cli/cli/v2/pkg/cmd/ruleset/view	1.084s
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:26:16.7124425Z ?   	github.com/cli/cli/v2/pkg/cmd/run	[no test files]
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:26:18.3852451Z ok  	github.com/cli/cli/v2/pkg/cmd/run/cancel	1.135s
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:26:18.5980562Z ok  	github.com/cli/cli/v2/pkg/cmd/run/delete	1.087s
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:26:19.2330619Z ok  	github.com/cli/cli/v2/pkg/cmd/run/download	1.135s
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:26:19.7850060Z ok  	github.com/cli/cli/v2/pkg/cmd/run/list	1.185s
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:26:21.2981971Z ok  	github.com/cli/cli/v2/pkg/cmd/run/rerun	1.141s
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:26:21.4691046Z ok  	github.com/cli/cli/v2/pkg/cmd/run/shared	1.100s
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:26:24.4298110Z ok  	github.com/cli/cli/v2/pkg/cmd/run/view	1.963s
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:26:24.7522792Z ok  	github.com/cli/cli/v2/pkg/cmd/run/watch	1.069s
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:26:24.7523220Z ?   	github.com/cli/cli/v2/pkg/cmd/search	[no test files]
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:26:25.1911261Z ok  	github.com/cli/cli/v2/pkg/cmd/search/code	1.332s
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:26:25.2128921Z ok  	github.com/cli/cli/v2/pkg/cmd/search/commits	1.348s
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:26:25.6793346Z ok  	github.com/cli/cli/v2/pkg/cmd/search/issues	1.212s
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:26:27.7143147Z ok  	github.com/cli/cli/v2/pkg/cmd/search/prs	1.134s
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:26:28.4263293Z ok  	github.com/cli/cli/v2/pkg/cmd/search/repos	1.131s
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:26:28.4720445Z ok  	github.com/cli/cli/v2/pkg/cmd/search/shared	1.126s
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:26:28.4721030Z ?   	github.com/cli/cli/v2/pkg/cmd/secret	[no test files]
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:26:28.7393281Z ok  	github.com/cli/cli/v2/pkg/cmd/secret/delete	1.143s
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:26:30.7855787Z ok  	github.com/cli/cli/v2/pkg/cmd/secret/list	1.287s
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:26:31.6100872Z ok  	github.com/cli/cli/v2/pkg/cmd/secret/set	1.250s
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:26:31.6102658Z ok  	github.com/cli/cli/v2/pkg/cmd/secret/shared	1.071s
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:26:31.9940954Z ok  	github.com/cli/cli/v2/pkg/cmd/send-telemetry	1.122s
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:26:33.9585726Z ok  	github.com/cli/cli/v2/pkg/cmd/skills	1.396s
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:26:35.7480038Z ok  	github.com/cli/cli/v2/pkg/cmd/skills/install	1.782s
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:26:35.7487924Z ok  	github.com/cli/cli/v2/pkg/cmd/skills/list	1.227s
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:26:38.8057972Z ok  	github.com/cli/cli/v2/pkg/cmd/skills/preview	3.971s
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:26:38.8058983Z ok  	github.com/cli/cli/v2/pkg/cmd/skills/publish	1.387s
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:26:38.8059719Z ok  	github.com/cli/cli/v2/pkg/cmd/skills/search	1.209s
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:26:39.1327937Z ok  	github.com/cli/cli/v2/pkg/cmd/skills/update	1.205s
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:26:39.1328999Z ?   	github.com/cli/cli/v2/pkg/cmd/ssh-key	[no test files]
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:26:39.8714956Z ok  	github.com/cli/cli/v2/pkg/cmd/ssh-key/add	1.094s
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:26:41.6688787Z ok  	github.com/cli/cli/v2/pkg/cmd/ssh-key/delete	1.146s
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:26:41.7635871Z ok  	github.com/cli/cli/v2/pkg/cmd/ssh-key/list	1.113s
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:26:41.7637029Z ok  	github.com/cli/cli/v2/pkg/cmd/ssh-key/shared	1.087s
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:26:43.2383545Z ok  	github.com/cli/cli/v2/pkg/cmd/status	1.347s
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:26:43.2385595Z ?   	github.com/cli/cli/v2/pkg/cmd/variable	[no test files]
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:26:44.8654202Z ok  	github.com/cli/cli/v2/pkg/cmd/variable/delete	1.185s
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:26:45.1251983Z ok  	github.com/cli/cli/v2/pkg/cmd/variable/get	1.260s
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:26:45.3650224Z ok  	github.com/cli/cli/v2/pkg/cmd/variable/list	1.224s
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:26:46.2531346Z ok  	github.com/cli/cli/v2/pkg/cmd/variable/set	1.166s
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:26:47.4721260Z ok  	github.com/cli/cli/v2/pkg/cmd/variable/shared	1.072s
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:26:47.7339327Z ok  	github.com/cli/cli/v2/pkg/cmd/version	1.074s
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:26:47.7339896Z ?   	github.com/cli/cli/v2/pkg/cmd/workflow	[no test files]
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:26:48.1127065Z ok  	github.com/cli/cli/v2/pkg/cmd/workflow/disable	1.087s
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:26:48.9495875Z ok  	github.com/cli/cli/v2/pkg/cmd/workflow/enable	1.114s
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:26:50.4288467Z ok  	github.com/cli/cli/v2/pkg/cmd/workflow/list	1.148s
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:26:50.6974138Z ok  	github.com/cli/cli/v2/pkg/cmd/workflow/run	1.125s
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:26:50.9088064Z ok  	github.com/cli/cli/v2/pkg/cmd/workflow/shared	1.088s
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:26:52.2439312Z ok  	github.com/cli/cli/v2/pkg/cmd/workflow/view	1.351s
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:26:53.7852933Z ok  	github.com/cli/cli/v2/pkg/cmdutil	1.288s
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:26:54.0349496Z ok  	github.com/cli/cli/v2/pkg/extensions	1.029s
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:26:54.0349902Z ?   	github.com/cli/cli/v2/pkg/findsh	[no test files]
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:26:54.2431351Z ok  	github.com/cli/cli/v2/pkg/githubtemplate	1.101s
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:26:54.2431874Z ?   	github.com/cli/cli/v2/pkg/httpmock	[no test files]
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:26:54.3703784Z ok  	github.com/cli/cli/v2/pkg/iostreams	1.042s
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:26:54.8214264Z ok  	github.com/cli/cli/v2/pkg/jsoncolor	1.034s
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:26:54.8215197Z ?   	github.com/cli/cli/v2/pkg/jsonfieldstest	[no test files]
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:26:54.8215908Z ?   	github.com/cli/cli/v2/pkg/markdown	[no test files]
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:26:55.0642749Z ok  	github.com/cli/cli/v2/pkg/option	1.026s
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:26:57.7386886Z ok  	github.com/cli/cli/v2/pkg/search	1.114s
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:26:57.7387526Z ok  	github.com/cli/cli/v2/pkg/set	1.028s
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:26:57.7387895Z ?   	github.com/cli/cli/v2/pkg/ssh	[no test files]
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:26:57.7388324Z ok  	github.com/cli/cli/v2/pkg/surveyext	1.033s
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:26:57.7388656Z ?   	github.com/cli/cli/v2/script	[no test files]
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:26:58.0305624Z ok  	github.com/cli/cli/v2/script/api-host-gateway/gateway	1.077s
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:26:58.6942502Z ok  	github.com/cli/cli/v2/script/identity-e2e	1.041s
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:26:58.6943093Z ?   	github.com/cli/cli/v2/test	[no test files]
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:26:58.6943562Z ?   	github.com/cli/cli/v2/utils	[no test files]
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:26:58.6943971Z FAIL
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:27:00.0546342Z ##[error]Process completed with exit code 1.
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:27:00.0766845Z Post job cleanup.
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:27:00.0770953Z ##[start-action display=Install Go;id=__a0bb9a7d-2ca6-47b6-bec2-c80c6a539a7b.__actions_setup-go]
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:27:00.0772989Z ##[end-action id=__a0bb9a7d-2ca6-47b6-bec2-c80c6a539a7b.__actions_setup-go;outcome=skipped;conclusion=skipped;duration_ms=0]
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:27:00.0916026Z Post job cleanup.
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:27:00.2367668Z [command]"C:\Program Files\Git\bin\git.exe" version
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:27:00.2648825Z git version 2.56.0.windows.4
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:27:00.2708565Z Temporarily overriding HOME='D:\a\_temp\f33e141b-7760-47d9-b607-a7db25fe3919' before making global git config changes
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:27:00.2709506Z Adding repository directory to the temporary git global config as a safe directory
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:27:00.2718282Z [command]"C:\Program Files\Git\bin\git.exe" config --global --add safe.directory D:\a\cli\cli
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:27:00.3063410Z Removing SSH command configuration
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:27:00.3076314Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp core\.sshCommand
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:27:00.3409516Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "sh -c \"git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :\""
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:27:00.8357302Z Removing HTTP extra header
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:27:00.8365694Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:27:00.8689731Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "sh -c \"git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :\""
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:27:01.3642596Z Removing includeIf entries pointing to credentials config files
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:27:01.3653002Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp ^includeIf\.gitdir:
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:27:01.3932625Z includeif.gitdir:D:/a/cli/cli/.git.path
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:27:01.3933122Z includeif.gitdir:D:/a/cli/cli/.git/worktrees/*.path
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:27:01.3933519Z includeif.gitdir:/github/workspace/.git.path
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:27:01.3933931Z includeif.gitdir:/github/workspace/.git/worktrees/*.path
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:27:01.3969778Z [command]"C:\Program Files\Git\bin\git.exe" config --local --get-all includeif.gitdir:D:/a/cli/cli/.git.path
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:27:01.4245742Z D:\a\_temp\git-credentials-15461dcf-f86d-4d0d-b9ef-85541ede8ab1.config
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:27:01.4282467Z [command]"C:\Program Files\Git\bin\git.exe" config --local --unset includeif.gitdir:D:/a/cli/cli/.git.path D\:\\a\\_temp\\git\-credentials\-15461dcf\-f86d\-4d0d\-b9ef\-85541ede8ab1\.config
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:27:01.4591936Z [command]"C:\Program Files\Git\bin\git.exe" config --local --get-all includeif.gitdir:D:/a/cli/cli/.git/worktrees/*.path
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:27:01.4861278Z D:\a\_temp\git-credentials-15461dcf-f86d-4d0d-b9ef-85541ede8ab1.config
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:27:01.4894420Z [command]"C:\Program Files\Git\bin\git.exe" config --local --unset includeif.gitdir:D:/a/cli/cli/.git/worktrees/*.path D\:\\a\\_temp\\git\-credentials\-15461dcf\-f86d\-4d0d\-b9ef\-85541ede8ab1\.config
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:27:01.5189907Z [command]"C:\Program Files\Git\bin\git.exe" config --local --get-all includeif.gitdir:/github/workspace/.git.path
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:27:01.5447772Z /github/runner_temp/git-credentials-15461dcf-f86d-4d0d-b9ef-85541ede8ab1.config
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:27:01.5478869Z [command]"C:\Program Files\Git\bin\git.exe" config --local --unset includeif.gitdir:/github/workspace/.git.path \/github\/runner_temp\/git\-credentials\-15461dcf\-f86d\-4d0d\-b9ef\-85541ede8ab1\.config
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:27:01.5773040Z [command]"C:\Program Files\Git\bin\git.exe" config --local --get-all includeif.gitdir:/github/workspace/.git/worktrees/*.path
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:27:01.6029204Z /github/runner_temp/git-credentials-15461dcf-f86d-4d0d-b9ef-85541ede8ab1.config
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:27:01.6060758Z [command]"C:\Program Files\Git\bin\git.exe" config --local --unset includeif.gitdir:/github/workspace/.git/worktrees/*.path \/github\/runner_temp\/git\-credentials\-15461dcf\-f86d\-4d0d\-b9ef\-85541ede8ab1\.config
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:27:01.6357732Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "git config --local --show-origin --name-only --get-regexp remote.origin.url"
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:27:02.0874857Z Removing credentials config 'D:\a\_temp\git-credentials-15461dcf-f86d-4d0d-b9ef-85541ede8ab1.config'
+build (windows-latest)	UNKNOWN STEP	2026-11-03T21:27:02.1054871Z Cleaning up orphan processes
