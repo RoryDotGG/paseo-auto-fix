@@ -1,6 +1,6 @@
 import { defineRpc, defineSubscription } from "@getpaseo/plugin";
 import { z } from "zod";
-import { WatchStateSchema } from "./types";
+import { PrRefSchema, WatchStateSchema } from "./types";
 
 const agentInput = z.object({ agentId: z.string().min(1) });
 
@@ -9,6 +9,13 @@ export const statusRpc = defineRpc({
   name: "autofix.status",
   input: agentInput,
   output: WatchStateSchema.nullable(),
+});
+
+/** The agent's bound PR, else its branch's open PR, else null. Read-only: never enables. */
+export const findPrRpc = defineRpc({
+  name: "autofix.find-pr",
+  input: agentInput,
+  output: PrRefSchema.nullable(),
 });
 
 /** Enable Auto-fix. Resolves the PR from the agent's cwd branch, or from `prUrl` when given. */

@@ -7,6 +7,7 @@ import {
   HISTORY_LIMIT,
   type AutofixEvent,
   type HistoryAction,
+  type PrRef,
   type PrSnapshot,
   type WatchState,
 } from "../shared/types";
@@ -19,6 +20,8 @@ export interface Watcher {
   /** Hand the watcher the daemon SDK. The first call restores persisted states and timers. */
   use(paseo: PaseoApi): Promise<void>;
   status(agentId: string): Promise<WatchState | null>;
+  /** The bound PR, else the PR of the agent's checked-out branch, else null. Never enables. */
+  findPr(agentId: string): Promise<PrRef | null>;
   /** Resolve the PR, persist an enabled WatchState and start polling. */
   enable(agentId: string, prUrl?: string): Promise<WatchState>;
   /** Stop polling and persist enabled: false. Null when the agent was never enabled. */
@@ -531,6 +534,15 @@ export function createWatcher(server: PluginServerContext, deps: WatcherDeps = d
     use,
     async status(agentId) {
       return states.get(agentId) ?? (await loadState(api(), agentId));
+    },
+    async findPr(agentId) {
+      const bound = (states.get(agentId) ?? (await loadState(api(), agentId)))?.pr;
+      if (bound) return bound;
+      const ref = api().agents.ref(agentId);
+      await ref.refresh();
+      if (!ref.cwd) throw new Error(`Agent ${agentId} was not found`);
+      const cwd = ref.cwd;
+      return gh(() => deps.resolvePr(cwd));
     },
     enable,
     async disable(agentId) {
