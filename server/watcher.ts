@@ -7,6 +7,7 @@ import {
   HISTORY_LIMIT,
   type AutofixEvent,
   type HistoryAction,
+  type PrSnapshot,
   type WatchState,
 } from "../shared/types";
 import { detectEvents, signatureOf } from "./diff";
@@ -64,6 +65,26 @@ const ACTIONABLE = new Set<AutofixEvent["kind"]>([
   "issue_comments",
   "merge_conflict",
 ]);
+
+const FAILED = new Set(["failure", "timed_out", "cancelled", "action_required"]);
+
+/** Whether a queued event still describes the PR in `snap`, the latest snapshot. */
+function stillValid(event: AutofixEvent, snap: PrSnapshot | null): boolean {
+  if (!snap) return true;
+  switch (event.kind) {
+    case "ci_failed":
+      return (
+        event.headSha === snap.headSha &&
+        snap.checks.some((c) => FAILED.has(c.conclusion ?? "") && event.checks.some((e) => e.name === c.name))
+      );
+    case "merge_conflict":
+      return snap.mergeable === "CONFLICTING";
+    case "review_threads":
+      return event.threadIds.some((id) => snap.threads.some((t) => t.id === id && !t.isResolved && !t.isOutdated));
+    default:
+      return true;
+  }
+}
 
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
@@ -315,6 +336,8 @@ export function createWatcher(server: PluginServerContext, deps: WatcherDeps = d
       }
       for (const e of events) if (e.kind === "checks_passed") await record(state, e, "skipped");
 
+      state.pendingEvents = state.pendingEvents.filter((e) => stillValid(e, snapshot));
+      if (state.status === "queued" && !state.pendingEvents.length) state.status = "watching";
       const queued = new Set(state.pendingEvents.map((e) => e.key));
       const batch = [...state.pendingEvents, ...events.filter((e) => ACTIONABLE.has(e.kind) && !queued.has(e.key))];
       if (state.status === "idle" || state.status === "error") {
@@ -345,6 +368,8 @@ export function createWatcher(server: PluginServerContext, deps: WatcherDeps = d
       const current = states.get(agentId);
       if (!current?.enabled || current.status === "done") return;
       const state = structuredClone(current);
+      // Drop queued events a later poll showed are fixed or superseded (e.g. a new push).
+      state.pendingEvents = state.pendingEvents.filter((e) => stillValid(e, state.lastSnapshot));
       if (state.pendingEvents.length) {
         await deliver(state, state.pendingEvents, await readSettings());
       } else if (state.status === "fixing" || state.status === "queued") {
