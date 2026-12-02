@@ -1,0 +1,386 @@
+{
+  "data": {
+    "repository": {
+      "pullRequest": {
+        "state": "OPEN",
+        "isDraft": false,
+        "headRefOid": "7031269eafb54c8b814883a4757db7eb9f2a6100",
+        "mergeable": "MERGEABLE",
+        "mergeStateStatus": "BLOCKED",
+        "reviewDecision": "CHANGES_REQUESTED",
+        "commits": {
+          "nodes": [
+            {
+              "commit": {
+                "statusCheckRollup": {
+                  "contexts": {
+                    "nodes": [
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDODKw3uc8AAAAXTNOLhw",
+                        "name": "CodeQL-Build (go, manual, ./.github/codeql/codeql-config.yml)",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://github.com/cli/cli/actions/runs/33534252329/job/100073180039",
+                        "startedAt": "2026-09-02T00:04:33Z",
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 33534252329
+                          }
+                        }
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDODKw3uc8AAAAXTNOOMA",
+                        "name": "lint",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://github.com/cli/cli/actions/runs/33534252349/job/100073180720",
+                        "startedAt": "2026-09-02T00:04:33Z",
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 33534252349
+                          }
+                        }
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDODKw3uc8AAAAXTNOI2g",
+                        "name": "build (ubuntu-latest)",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://github.com/cli/cli/actions/runs/33534252178/job/100073179354",
+                        "startedAt": "2026-09-02T00:04:32Z",
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 33534252178
+                          }
+                        }
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDODKw3uc8AAAAXTNOL3w",
+                        "name": "CodeQL-Build (actions, none, security-and-quality)",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://github.com/cli/cli/actions/runs/33534252329/job/100073180127",
+                        "startedAt": "2026-09-02T00:04:33Z",
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 33534252329
+                          }
+                        }
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDODKw3uc8AAAAXTNOJmw",
+                        "name": "build (windows-latest)",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://github.com/cli/cli/actions/runs/33534252178/job/100073179547",
+                        "startedAt": "2026-09-02T00:04:33Z",
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 33534252178
+                          }
+                        }
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDODKw3uc8AAAAXTNOJ3g",
+                        "name": "build (macos-latest)",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://github.com/cli/cli/actions/runs/33534252178/job/100073179614",
+                        "startedAt": "2026-09-02T00:04:34Z",
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 33534252178
+                          }
+                        }
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDODKw3uc8AAAAXTNOM2w",
+                        "name": "govulncheck",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://github.com/cli/cli/actions/runs/33534252349/job/100073180379",
+                        "startedAt": "2026-09-02T00:04:33Z",
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 33534252349
+                          }
+                        }
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDODKw3uc8AAAAXTNOJmQ",
+                        "name": "integration-tests (ubuntu-latest)",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://github.com/cli/cli/actions/runs/33534252178/job/100073179545",
+                        "startedAt": "2026-09-02T00:04:35Z",
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 33534252178
+                          }
+                        }
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDODKw3uc8AAAAXTNOJeQ",
+                        "name": "integration-tests (windows-latest)",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://github.com/cli/cli/actions/runs/33534252178/job/100073179513",
+                        "startedAt": "2026-09-02T00:04:33Z",
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 33534252178
+                          }
+                        }
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDODKw3uc8AAAAXTNOJwA",
+                        "name": "integration-tests (macos-latest)",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://github.com/cli/cli/actions/runs/33534252178/job/100073179584",
+                        "startedAt": "2026-09-02T00:04:35Z",
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 33534252178
+                          }
+                        }
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDODKw3uc8AAAAXTNWGEA",
+                        "name": "CodeQL",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://github.com/cli/cli/runs/100073309712",
+                        "startedAt": "2026-09-02T00:05:06Z",
+                        "checkSuite": {
+                          "workflowRun": null
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "reviews": {
+          "nodes": [
+            {
+              "id": "PRR_kwDODKw3uc8AAAABGUwm8w",
+              "author": {
+                "login": "BagToad",
+                "__typename": "User"
+              },
+              "state": "CHANGES_REQUESTED",
+              "body": "Thanks @imkp1. I agree with the initial direction, but I want a bit more.\n\nOn top of not failing completely when we get ",
+              "submittedAt": "2026-07-17T04:43:37Z"
+            },
+            {
+              "id": "PRR_kwDODKw3uc8AAAABGnV-Gg",
+              "author": {
+                "login": "copilot-pull-request-reviewer",
+                "__typename": "Bot"
+              },
+              "state": "COMMENTED",
+              "body": "## Pull request overview\n\nThis PR adjusts `gh issue create` to treat failures that occur while applying *deferred* issue",
+              "submittedAt": "2026-07-20T20:49:53Z"
+            },
+            {
+              "id": "PRR_kwDODKw3uc8AAAABGpE-og",
+              "author": {
+                "login": "imkp1",
+                "__typename": "User"
+              },
+              "state": "COMMENTED",
+              "body": "",
+              "submittedAt": "2026-07-21T02:21:02Z"
+            }
+          ]
+        },
+        "reviewThreads": {
+          "nodes": [
+            {
+              "id": "PRRT_kwDODKw3uc6SYM_0",
+              "isResolved": true,
+              "isOutdated": false,
+              "path": "pkg/cmd/issue/create/create.go",
+              "line": 500,
+              "comments": {
+                "nodes": [
+                  {
+                    "id": "PRRC_kwDODKw3uc7Xnii1",
+                    "author": {
+                      "login": "copilot-pull-request-reviewer",
+                      "__typename": "Bot"
+                    },
+                    "body": "`deferredUpdateIssueOptions` is still executed *after* `api.IssueCreate`. If resolving deferred inputs fails (e.g. inval",
+                    "createdAt": "2026-07-20T20:49:53Z"
+                  },
+                  {
+                    "id": "PRRC_kwDODKw3uc7XtXdf",
+                    "author": {
+                      "login": "imkp1",
+                      "__typename": "User"
+                    },
+                    "body": "Confirmed and fixed in 745dc6816. Resolution now happens before the create mutation.\n\nThe ordering was as described: res",
+                    "createdAt": "2026-07-21T02:21:02Z"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "comments": {
+          "nodes": [
+            {
+              "id": "IC_kwDODKw3uc8AAAABKfqPzw",
+              "author": {
+                "login": "github-actions",
+                "__typename": "Bot"
+              },
+              "body": "Thanks for your pull request! Unfortunately, it doesn't meet the requirements for review:\n\n\n- None of the referenced iss",
+              "createdAt": "2026-07-17T05:21:50Z"
+            },
+            {
+              "id": "IC_kwDODKw3uc8AAAABKfqP-Q",
+              "author": {
+                "login": "imkp1",
+                "__typename": "User"
+              },
+              "body": "Gated the picker on `repo.ViewerCanTriage()` in 8fbdb9b, kept the warn behavior. Costs nothing extra — `IssueRepoInfo` a",
+              "createdAt": "2026-07-17T05:21:51Z"
+            },
+            {
+              "id": "IC_kwDODKw3uc8AAAABKf5ORg",
+              "author": {
+                "login": "taralove0518-netizen",
+                "__typename": "User"
+              },
+              "body": "❤️\r\n\r\nOn Fri, 17 Jul 2026 at 00:45, Kynan Ware ***@***.***> wrote:\r\n\r\n> ***@***.**** requested changes on this pull requ",
+              "createdAt": "2026-07-17T05:59:31Z"
+            },
+            {
+              "id": "IC_kwDODKw3uc8AAAABK2VWOA",
+              "author": {
+                "login": "imkp1",
+                "__typename": "User"
+              },
+              "body": "Back in draft to clear the auto-close timer — not a status change, ready for another look whenever you have time.\r\n\r\nThe",
+              "createdAt": "2026-07-20T13:53:44Z"
+            },
+            {
+              "id": "IC_kwDODKw3uc8AAAABK6OjsQ",
+              "author": {
+                "login": "BagToad",
+                "__typename": "User"
+              },
+              "body": "@imkp1 Triage permission is fine. Custom roles can be out of scope. The warning closes the gap enough IMO, leaving custo",
+              "createdAt": "2026-07-20T20:45:41Z"
+            },
+            {
+              "id": "IC_kwDODKw3uc8AAAABK6OsWg",
+              "author": {
+                "login": "github-actions",
+                "__typename": "Bot"
+              },
+              "body": "Thanks for your pull request! Unfortunately, it doesn't meet the requirements for review:\n\n\n- None of the referenced iss",
+              "createdAt": "2026-07-20T20:45:56Z"
+            },
+            {
+              "id": "IC_kwDODKw3uc8AAAABK8fRRg",
+              "author": {
+                "login": "imkp1",
+                "__typename": "User"
+              },
+              "body": "Thanks @BagToad — settled then, triage gate stays as-is and custom roles are out of scope. No further change for that th",
+              "createdAt": "2026-07-21T02:21:10Z"
+            },
+            {
+              "id": "IC_kwDODKw3uc8AAAABN2ljOQ",
+              "author": {
+                "login": "pokui",
+                "__typename": "User"
+              },
+              "body": "I left a comment on #13120 but can the type picker also be modified to not select a type i.e none? The web interface doe",
+              "createdAt": "2026-08-08T05:00:47Z"
+            },
+            {
+              "id": "IC_kwDODKw3uc8AAAABN2qrKg",
+              "author": {
+                "login": "imkp1",
+                "__typename": "User"
+              },
+              "body": "@pokui The picker options are just the repo's type names, with no \"none\" entry, and backing out of the prompt aborts the",
+              "createdAt": "2026-08-08T05:22:10Z"
+            },
+            {
+              "id": "IC_kwDODKw3uc8AAAABN2sjgw",
+              "author": {
+                "login": "pokui",
+                "__typename": "User"
+              },
+              "body": "> @pokui The picker options are just the repo's type names, with no \"none\" entry, and backing out of the prompt aborts t",
+              "createdAt": "2026-08-08T05:31:36Z"
+            },
+            {
+              "id": "IC_kwDODKw3uc8AAAABR43kdg",
+              "author": {
+                "login": "BagToad",
+                "__typename": "User"
+              },
+              "body": "@imkp1 apologies for the delays. There's a merge conflict on this PR that needs resolving now, but after that I can take",
+              "createdAt": "2026-09-01T14:24:08Z"
+            },
+            {
+              "id": "IC_kwDODKw3uc8AAAABR46G0g",
+              "author": {
+                "login": "BagToad",
+                "__typename": "User"
+              },
+              "body": "> Correct. I am happy to create a separate issue if the devs prefer since there may be some discussion as to whether a '",
+              "createdAt": "2026-09-01T14:27:09Z"
+            },
+            {
+              "id": "IC_kwDODKw3uc8AAAABR6jX6Q",
+              "author": {
+                "login": "imkp1",
+                "__typename": "User"
+              },
+              "body": "Merged trunk in 3eb4a088e. The conflict was in `create.go` only, where the deferred field resolution now sits just above",
+              "createdAt": "2026-09-01T16:37:05Z"
+            },
+            {
+              "id": "IC_kwDODKw3uc8AAAABR6vpmw",
+              "author": {
+                "login": "pokui",
+                "__typename": "User"
+              },
+              "body": "> > Correct. I am happy to create a separate issue if the devs prefer since there may be some discussion as to whether a",
+              "createdAt": "2026-09-01T16:54:13Z"
+            },
+            {
+              "id": "IC_kwDODKw3uc8AAAABR6w6bg",
+              "author": {
+                "login": "imkp1",
+                "__typename": "User"
+              },
+              "body": "Thanks for kicking off the checks. Lint caught one `interface{}` that `go fix` wants as `any` in the new test, fixed in ",
+              "createdAt": "2026-09-01T16:56:01Z"
+            }
+          ]
+        }
+      }
+    }
+  }
+}
