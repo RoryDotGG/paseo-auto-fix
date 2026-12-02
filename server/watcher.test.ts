@@ -19,14 +19,16 @@ const PR: PrRef = { owner: "o", repo: "r", number: 7, url: "https://github.com/o
 
 function snapshot(over: Partial<PrSnapshot> = {}): PrSnapshot {
   return {
-    state: "OPEN", isDraft: false, headSha: "abc1234", mergeable: "MERGEABLE", mergeStateStatus: "CLEAN",
-    reviewDecision: null, checks: [], reviews: [], threads: [], issueComments: [],
+    // Consistent with ciFailed and the merge_conflict events below, so queued events stay valid.
+    state: "OPEN", isDraft: false, headSha: "abc1234", mergeable: "CONFLICTING", mergeStateStatus: "DIRTY",
+    reviewDecision: null, reviews: [], threads: [], issueComments: [],
+    checks: [{ id: "1", name: "lint", status: "completed", conclusion: "failure", detailsUrl: null }],
     fetchedAt: new Date().toISOString(), ...over,
   };
 }
 
 const ciFailed = (key: string): AutofixEvent => ({
-  kind: "ci_failed", key, detectedAt: "t", headSha: key,
+  kind: "ci_failed", key, detectedAt: "t", headSha: "abc1234",
   checks: [{ id: "1", name: "lint", status: "completed", conclusion: "failure", detailsUrl: null }],
 });
 
@@ -280,6 +282,7 @@ test("loop guard pauses after N pushes that keep failing the same checks; re-ena
   const failingHead = (sha: string) =>
     snapshot({
       headSha: sha,
+      mergeable: "MERGEABLE",
       checks: [
         { id: `l-${sha}`, name: "lint", status: "completed", conclusion: "failure", detailsUrl: null },
         { id: `b-${sha}`, name: "build", status: "completed", conclusion: "success", detailsUrl: null },
@@ -306,4 +309,51 @@ test("loop guard pauses after N pushes that keep failing the same checks; re-ena
   await h.watcher.checkNow("a1");
   assert.equal(h.prompts.length, 4, "re-enabling retries the paused failure on the same head");
   assert.equal((await h.watcher.status("a1"))!.status, "fixing");
+});
+
+test("queued events a later poll shows are fixed or superseded are dropped, not delivered", async (t) => {
+  const h = harness();
+  t.after(() => h.watcher.dispose());
+  await enabled(h);
+  await h.turnBefore();
+  const thread = { id: "th1", isResolved: false, isOutdated: false, path: "a.ts", line: 1,
+    comments: [{ id: "c1", author: "bob", authorIsBot: false, body: "fix", createdAt: "t" }] };
+  h.set({
+    snap: snapshot({ threads: [thread] }),
+    events: [
+      ciFailed("ci-1"),
+      { kind: "merge_conflict", key: "mc-1", detectedAt: "t", baseRef: "main", headSha: "abc1234" },
+      { kind: "review_threads", key: "rt-1", detectedAt: "t", threadIds: ["th1"] },
+    ],
+  });
+  assert.equal((await h.watcher.checkNow("a1")).pendingEvents.length, 3);
+
+  // A new push: CI re-runs and passes, the conflict is gone, the thread got resolved.
+  h.set({
+    snap: snapshot({ headSha: "def5678", mergeable: "MERGEABLE", checks: [], threads: [{ ...thread, isResolved: true }] }),
+    events: [],
+  });
+  const state = await h.watcher.checkNow("a1");
+  assert.deepEqual(state.pendingEvents, []);
+  assert.equal(state.status, "watching");
+  await h.turnAfter();
+  assert.equal(h.prompts.length, 0, "nothing stale is delivered at turn end");
+});
+
+test("at turn end only queued events still valid in the latest snapshot are delivered", async (t) => {
+  const h = harness();
+  t.after(() => h.watcher.dispose());
+  await enabled(h);
+  await h.turnBefore();
+  h.set({
+    events: [ciFailed("ci-1"), { kind: "merge_conflict", key: "mc-1", detectedAt: "t", baseRef: "main", headSha: "abc1234" }],
+  });
+  await h.watcher.checkNow("a1");
+  // The conflict was resolved but CI still fails on the same head.
+  h.set({ snap: snapshot({ mergeable: "MERGEABLE" }), events: [] });
+  await h.watcher.checkNow("a1");
+  await h.turnAfter();
+  assert.equal(h.prompts.length, 1);
+  assert.match(h.prompts[0]!, /Failing CI checks/);
+  assert.doesNotMatch(h.prompts[0]!, /Merge conflict/);
 });
