@@ -17,7 +17,7 @@ export class GhUnavailableError extends Error {
 }
 
 // ponytail: fixed caps instead of pagination. A PR past 100 checks/reviews/threads/comments
-// only loses the oldest reviews and comments and the newest threads; paginate if that bites.
+// only loses the oldest reviews, threads and comments; paginate if that bites.
 export const SNAPSHOT_QUERY = `
 query($owner: String!, $name: String!, $number: Int!) {
   repository(owner: $owner, name: $name) {
@@ -30,7 +30,7 @@ query($owner: String!, $name: String!, $number: Int!) {
         ... on StatusContext { id context state targetUrl createdAt }
       } } } } } }
       reviews(last: 100) { nodes { id author { login __typename } state body submittedAt } }
-      reviewThreads(first: 100) { nodes { id isResolved isOutdated path line
+      reviewThreads(last: 100) { nodes { id isResolved isOutdated path line
         comments(last: 50) { nodes { id author { login __typename } body createdAt } } } }
       comments(last: 100) { nodes { id author { login __typename } body createdAt } }
     }

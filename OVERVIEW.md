@@ -31,4 +31,4 @@ Auto-fix reads the PR's state, checks, failed job logs, reviews, review threads 
 
 - After a daemon restart or plugin reload, watching resumes on the plugin's first contact with Paseo (for example when the app connects, or an agent starts or ends a turn), not at the moment the daemon starts. Paseo gives plugins no connection to the daemon until then.
 - A CI failure on an unchanged commit is prompted once; a new push re-arms it.
-- Very large PRs are read partially: up to 100 checks, 100 reviews, 100 review threads (50 comments each) and the latest 100 conversation comments.
+- Very large PRs are read partially: up to 100 checks and the latest 100 reviews, 100 review threads (50 comments each) and 100 conversation comments.

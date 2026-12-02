@@ -11,11 +11,20 @@ import {
   GhUnavailableError,
   parsePrView,
   parseSnapshot,
+  SNAPSHOT_QUERY,
   type SnapshotResponse,
 } from "./github";
 
 const fixture = (name: string) => JSON.parse(readFileSync(join(import.meta.dirname, "fixtures", name), "utf8"));
 const NOW = "2026-12-02T12:00:00.000Z";
+
+// A PR past the cap (curvo-app#3054 has 136 threads) must keep the newest items, where new
+// feedback lands, not the oldest.
+test("SNAPSHOT_QUERY reads the newest reviews, threads and comments", () => {
+  for (const connection of ["reviews", "reviewThreads", "comments"]) {
+    assert.match(SNAPSHOT_QUERY, new RegExp(`\\b${connection}\\(last: 100\\)`), connection);
+  }
+});
 
 test("parsePrView extracts owner and repo from the PR URL", () => {
   assert.deepEqual(parsePrView(fixture("pr-view.json")), {
