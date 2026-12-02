@@ -14,7 +14,7 @@ This document is the source of truth for behaviour. The data contracts live in `
 | `shared/timeline.ts` | scaffold | Timeline row `autofix-event`, version 1 |
 | `server/github.ts`, `server/diff.ts` | github | `gh` access and snapshot diffing |
 | `server/watcher.ts`, `server/store.ts`, `server/prompts.ts` | engine | Polling, queueing, loop guard, persistence, prompts |
-| `index.client.tsx`, `client/` | ui | Composer pill, slash command, settings screen, timeline renderer |
+| `index.client.tsx`, `client/` | ui | Composer pill, Auto-fix agent panel, slash command, settings screen, timeline renderer |
 
 Change a `shared/` contract only by agreement, because every author compiles against it.
 
@@ -22,7 +22,7 @@ Change a `shared/` contract only by agreement, because every author compiles aga
 
 Auto-fix is enabled per agent, in one of three ways:
 
-1. The Auto-fix toggle in the agent's composer pill.
+1. The Auto-fix toggle in the Auto-fix agent panel, opened from the composer pill.
 2. The `/autofix` slash command. `/autofix` enables it for the current branch's PR, `/autofix <PR URL>` enables it for that PR, and `/autofix off` disables it.
 3. Automatically, when the setting `autoEnableOnPrDetected` is on and an open PR is detected for the agent's branch.
 

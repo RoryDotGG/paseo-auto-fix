@@ -1,12 +1,12 @@
 import {
-  type PluginButtonContentProps,
+  type PluginAgentPanelProps,
   type PluginButtonIconProps,
   useRpc,
 } from "@getpaseo/plugin/client";
 import { ExternalLink, Icon, useToast } from "@getpaseo/plugin/client/ui";
 import { useMutation } from "@tanstack/react-query";
 import { useMemo } from "react";
-import { ActivityIndicator, Pressable, Switch, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, Switch, Text, View } from "react-native";
 import { checkNowRpc, disableRpc, enableRpc } from "../shared/rpc";
 import type { WatchState } from "../shared/types";
 import {
@@ -24,7 +24,7 @@ import {
 } from "./format";
 import { putState, useAnnouncements, useWatchState } from "./state";
 
-type Theme = PluginButtonContentProps["theme"];
+type Theme = PluginAgentPanelProps["theme"];
 
 const STATUS_ICONS: Record<WatchState["status"], string> = {
   idle: "Eye",
@@ -56,9 +56,13 @@ export function PillIcon(props: PluginButtonIconProps) {
   return <Icon name={name} size={props.size} color={statusColour(state, props.theme) ?? props.color} />;
 }
 
-export function PillPopover(props: PluginButtonContentProps) {
+/**
+ * Auto-fix tab beside the agent. A tab rather than a pill popover: Paseo keeps a plugin popover's
+ * open state per registration, so every mounted copy of the composer opened one at once.
+ */
+export function AutofixPanel(props: PluginAgentPanelProps) {
   const { theme, layout } = props;
-  const agentId = props.context === "agent" ? props.agentId : "";
+  const { agentId } = props.params;
   const state = useWatchState(agentId);
   const toast = useToast();
   const enable = useRpc(enableRpc);
@@ -81,7 +85,8 @@ export function PillPopover(props: PluginButtonContentProps) {
 
   const styles = useMemo(
     () => ({
-      root: { gap: layout.compact ? 10 : 12, minWidth: layout.compact ? undefined : 320 },
+      screen: { flex: 1, backgroundColor: theme.colors.surface0 },
+      root: { gap: layout.compact ? 10 : 12, padding: layout.compact ? 16 : 24, maxWidth: 640 },
       row: {
         flexDirection: "row" as const,
         alignItems: "center" as const,
@@ -113,77 +118,79 @@ export function PillPopover(props: PluginButtonContentProps) {
   const busy = toggle.isPending || check.isPending;
 
   return (
-    <View style={styles.root}>
-      <View style={styles.row}>
-        <View style={{ flexShrink: 1 }}>
-          <Text style={styles.title}>Auto-fix</Text>
-          <Text style={styles.muted}>Status: {statusHint(state)}</Text>
+    <ScrollView style={styles.screen}>
+      <View style={styles.root}>
+        <View style={styles.row}>
+          <View style={{ flexShrink: 1 }}>
+            <Text style={styles.title}>Auto-fix</Text>
+            <Text style={styles.muted}>Status: {statusHint(state)}</Text>
+          </View>
+          {toggle.isPending ? <ActivityIndicator color={theme.colors.foregroundMuted} /> : null}
+          <Switch
+            accessibilityLabel={enabled ? "Turn Auto-fix off" : "Turn Auto-fix on"}
+            value={enabled}
+            disabled={busy}
+            onValueChange={(on) => toggle.mutate(on)}
+            trackColor={{ false: theme.colors.surface2, true: theme.colors.accent }}
+            thumbColor={theme.colors.surface0}
+          />
         </View>
-        {toggle.isPending ? <ActivityIndicator color={theme.colors.foregroundMuted} /> : null}
-        <Switch
-          accessibilityLabel={enabled ? "Turn Auto-fix off" : "Turn Auto-fix on"}
-          value={enabled}
-          disabled={busy}
-          onValueChange={(on) => toggle.mutate(on)}
-          trackColor={{ false: theme.colors.surface2, true: theme.colors.accent }}
-          thumbColor={theme.colors.surface0}
-        />
+
+        {state?.status === "error" && state.statusDetail ? (
+          <Text style={styles.danger}>{state.statusDetail}</Text>
+        ) : state?.statusDetail ? (
+          <Text style={styles.muted}>{state.statusDetail}</Text>
+        ) : null}
+        {state?.lastError && state.status !== "error" ? (
+          <Text style={styles.danger}>Last error: {state.lastError}</Text>
+        ) : null}
+
+        {state?.pr ? (
+          <View style={styles.section}>
+            <ExternalLink href={state.pr.url} accessibilityLabel={`Open ${prLabel(state.pr.url)} on GitHub`}>
+              {`${state.pr.owner}/${state.pr.repo} ${prLabel(state.pr.url)}`}
+            </ExternalLink>
+            <Text style={styles.text}>Checks: {checkSummary(snapshot)}</Text>
+            <Text style={styles.text}>Review: {reviewDecisionText(snapshot)}</Text>
+            <Text style={styles.text}>Merge: {mergeabilityText(snapshot)}</Text>
+            <Text style={styles.muted}>Last checked {timeAgo(state.lastPolledAt)}</Text>
+          </View>
+        ) : (
+          <Text style={styles.muted}>
+            Turn on to watch this branch's pull request, or run /autofix with a PR URL.
+          </Text>
+        )}
+
+        {history.length > 0 ? (
+          <View style={styles.section}>
+            <Text style={styles.muted}>Recent activity</Text>
+            {history.map((entry) => (
+              <View key={`${entry.event.key}-${entry.at}`} style={styles.historyRow}>
+                <Icon name={EVENT_ICONS[entry.event.kind]} size={14} color={theme.colors.foregroundMuted} />
+                <Text style={[styles.text, { flexShrink: 1 }]} numberOfLines={1}>
+                  {describeEvent(entry.event)}
+                </Text>
+                <Text style={styles.muted}>
+                  {ACTION_TEXT[entry.action]}, {timeAgo(entry.at)}
+                </Text>
+              </View>
+            ))}
+          </View>
+        ) : null}
+
+        {enabled ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Check the pull request now"
+            accessibilityState={{ disabled: busy, busy: check.isPending }}
+            disabled={busy}
+            onPress={() => check.mutate()}
+            style={styles.button}
+          >
+            <Text style={styles.text}>{check.isPending ? "Checking..." : "Check now"}</Text>
+          </Pressable>
+        ) : null}
       </View>
-
-      {state?.status === "error" && state.statusDetail ? (
-        <Text style={styles.danger}>{state.statusDetail}</Text>
-      ) : state?.statusDetail ? (
-        <Text style={styles.muted}>{state.statusDetail}</Text>
-      ) : null}
-      {state?.lastError && state.status !== "error" ? (
-        <Text style={styles.danger}>Last error: {state.lastError}</Text>
-      ) : null}
-
-      {state?.pr ? (
-        <View style={styles.section}>
-          <ExternalLink href={state.pr.url} accessibilityLabel={`Open ${prLabel(state.pr.url)} on GitHub`}>
-            {`${state.pr.owner}/${state.pr.repo} ${prLabel(state.pr.url)}`}
-          </ExternalLink>
-          <Text style={styles.text}>Checks: {checkSummary(snapshot)}</Text>
-          <Text style={styles.text}>Review: {reviewDecisionText(snapshot)}</Text>
-          <Text style={styles.text}>Merge: {mergeabilityText(snapshot)}</Text>
-          <Text style={styles.muted}>Last checked {timeAgo(state.lastPolledAt)}</Text>
-        </View>
-      ) : (
-        <Text style={styles.muted}>
-          Turn on to watch this branch's pull request, or run /autofix with a PR URL.
-        </Text>
-      )}
-
-      {history.length > 0 ? (
-        <View style={styles.section}>
-          <Text style={styles.muted}>Recent activity</Text>
-          {history.map((entry) => (
-            <View key={`${entry.event.key}-${entry.at}`} style={styles.historyRow}>
-              <Icon name={EVENT_ICONS[entry.event.kind]} size={14} color={theme.colors.foregroundMuted} />
-              <Text style={[styles.text, { flexShrink: 1 }]} numberOfLines={1}>
-                {describeEvent(entry.event)}
-              </Text>
-              <Text style={styles.muted}>
-                {ACTION_TEXT[entry.action]}, {timeAgo(entry.at)}
-              </Text>
-            </View>
-          ))}
-        </View>
-      ) : null}
-
-      {enabled ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Check the pull request now"
-          accessibilityState={{ disabled: busy, busy: check.isPending }}
-          disabled={busy}
-          onPress={() => check.mutate()}
-          style={styles.button}
-        >
-          <Text style={styles.text}>{check.isPending ? "Checking..." : "Check now"}</Text>
-        </Pressable>
-      ) : null}
-    </View>
+    </ScrollView>
   );
 }
