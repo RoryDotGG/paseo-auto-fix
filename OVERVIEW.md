@@ -20,12 +20,14 @@ Turn Auto-fix on from the Auto-fix tab, which the Auto-fix pill in an agent's co
 - Triggers: failing CI, requested changes, review comments, PR conversation comments (off by default) and merge conflicts.
 - Attempts per problem before pausing (default 3).
 - Whether the agent replies in threads, resolves addressed threads and re-requests review.
-- Ignore comments from bots, send notifications, and enable automatically when a branch has an open PR.
+- Ignore bot comments, send notifications, and enable automatically when a branch has an open PR.
 - Custom instructions appended to every prompt.
 
 ## What it reads and sends
 
 Auto-fix reads the PR's state, checks, failed job logs, reviews, review threads and comments from GitHub through `gh`. It sends prompts, which include that PR content, only to the agent it watches, so they reach that agent's provider. It stores its state in that agent's metadata on your daemon. It does not post to GitHub itself; the agent does that when it follows the prompt.
+
+Auto-fix does not check who wrote a review or comment, other than skipping your own `gh` account and, if you choose, bots. On a public repository, or one with contributors you do not trust, anyone who can review or comment on the PR can put text in front of the agent and try to steer it. Settings apply to every watched PR, so for such a repository leave Auto-fix and "Enable automatically" off, or turn off the "Changes requested" and "Review comments" triggers and keep "PR conversation comments" off. "Ignore bot comments" skips bot accounts only, not people.
 
 ## Known limits
 

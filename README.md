@@ -63,6 +63,8 @@ Under **Settings > Plugins > Auto-fix**.
 
 Auto-fix reads the PR's state, checks, failed job logs, reviews, review threads and comments from GitHub through `gh` on the daemon machine. It sends prompts, which include that PR content, only to the agent it watches, so they reach that agent's provider. It stores its state in the agent's metadata on the daemon. It does not post to GitHub itself; the agent does that when it follows the prompt.
 
+Review bodies, review thread comments and conversation comments are quoted into the prompt whatever the author's role in the repository. The only author filters are your own `gh` login and, with **Ignore bot comments**, bot accounts; there is no collaborator check. On a public repository, or one with contributors you do not trust, anyone who can review or comment on the PR can put text in front of the agent and try to steer it. Settings apply to every watched PR, so for such a repository leave Auto-fix and **Enable automatically** off, or turn off the changes requested and review comments triggers and keep conversation comments off.
+
 ## Known limits
 
 - After a daemon restart or plugin reload, watching resumes on the plugin's first contact with Paseo (for example when the app connects, or an agent starts or ends a turn), not at the moment the daemon starts.
