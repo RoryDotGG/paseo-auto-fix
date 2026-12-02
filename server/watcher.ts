@@ -244,6 +244,11 @@ export function createWatcher(server: PluginServerContext, deps: WatcherDeps = d
       const pr = state.pr;
       failedLogs = await gh(() => deps.fetchFailedLogs(state.cwd, pr, failing, LOG_BYTES)).catch(() => "");
     }
+    // A turn may have started while the logs were fetched: keep the events for its end.
+    if (busy.get(state.agentId)) {
+      queue(state, allowed);
+      return;
+    }
     busy.set(state.agentId, true);
     try {
       await api().agents.ref(state.agentId).send(buildPrompt(allowed, state, settings, { failedLogs }));
@@ -254,11 +259,11 @@ export function createWatcher(server: PluginServerContext, deps: WatcherDeps = d
       state.lastError = `Could not prompt the agent: ${errorText(error)}`;
       return;
     }
-    for (const event of allowed) {
-      const sig = deps.signatureOf(event);
+    // One prompt is one attempt per signature, however many of its events it carried.
+    for (const sig of new Set(allowed.map(deps.signatureOf))) {
       state.attempts = { ...state.attempts, [sig]: (state.attempts[sig] ?? 0) + 1 };
-      await record(state, event, "prompted");
     }
+    for (const event of allowed) await record(state, event, "prompted");
     state.status = "fixing";
     state.statusDetail = summarise(allowed[0]!, "prompted");
   }
@@ -266,13 +271,14 @@ export function createWatcher(server: PluginServerContext, deps: WatcherDeps = d
   /** Deliver now when idle, otherwise queue. Mutates `state`. */
   async function act(state: WatchState, events: AutofixEvent[], settings: AutofixSettings) {
     if (!events.length) return;
-    if (await isIdle(state.agentId)) {
-      await deliver(state, events, settings);
-    } else {
-      state.pendingEvents = events;
-      state.status = "queued";
-      state.statusDetail = `${events.length} update${events.length === 1 ? "" : "s"} waiting for the agent to finish`;
-    }
+    if (await isIdle(state.agentId)) await deliver(state, events, settings);
+    else queue(state, events);
+  }
+
+  function queue(state: WatchState, events: AutofixEvent[]) {
+    state.pendingEvents = events;
+    state.status = "queued";
+    state.statusDetail = `${events.length} update${events.length === 1 ? "" : "s"} waiting for the agent to finish`;
   }
 
   async function poll(agentId: string): Promise<WatchState> {
@@ -398,6 +404,9 @@ export function createWatcher(server: PluginServerContext, deps: WatcherDeps = d
       if (!pr) throw new Error(prUrl ? `No pull request found at ${prUrl}` : `No pull request found for the branch checked out in ${cwd}`);
       const previous = states.get(agentId) ?? (await loadState(api(), agentId));
       const samePr = previous?.pr?.url === pr.url;
+      // Re-enabling retries paused problems: forget keys whose latest action was a pause.
+      const lastAction = new Map(previous?.history.map((h) => [h.event.key, h.action]));
+      const retry = (key: string) => lastAction.get(key) !== "paused";
       failures.delete(agentId);
       await commit({
         agentId,
@@ -408,7 +417,7 @@ export function createWatcher(server: PluginServerContext, deps: WatcherDeps = d
         status: "idle",
         statusDetail: "",
         pendingEvents: [],
-        handledKeys: samePr ? previous.handledKeys : [],
+        handledKeys: samePr ? previous.handledKeys.filter(retry) : [],
         attempts: {},
         lastSnapshot: samePr ? previous.lastSnapshot : null,
         lastPolledAt: samePr ? previous.lastPolledAt : null,

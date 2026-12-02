@@ -10,6 +10,7 @@ import {
   type PrSnapshot,
   type WatchState,
 } from "../shared/types";
+import { detectEvents, signatureOf } from "./diff";
 import { GhUnavailableError } from "./github";
 import type { PaseoApi } from "./store";
 import { createWatcher, type WatcherDeps } from "./watcher";
@@ -31,7 +32,16 @@ const ciFailed = (key: string): AutofixEvent => ({
 
 /** Fake daemon: agents with status and metadata, recording prompts, rows and notifications. */
 function harness(
-  opts: { settings?: Partial<AutofixSettings>; agentStatus?: string; stored?: WatchState[]; pr?: PrRef | null } = {},
+  opts: {
+    settings?: Partial<AutofixSettings>;
+    agentStatus?: string;
+    stored?: WatchState[];
+    pr?: PrRef | null;
+    /** Use the real detectEvents and signatureOf from diff.ts. */
+    realDiff?: boolean;
+    /** Runs while failed logs are being fetched. */
+    onLogs?: () => Promise<unknown>;
+  } = {},
 ) {
   const metadata = new Map<string, Record<string, unknown>>();
   for (const s of opts.stored ?? []) metadata.set(s.agentId, { [WATCH_STATE_METADATA_KEY]: s });
@@ -89,10 +99,15 @@ function harness(
       if (snapshotError) throw snapshotError;
       return nextSnapshot;
     },
-    fetchFailedLogs: async () => "lint failed: missing semicolon",
+    fetchFailedLogs: async () => {
+      await opts.onLogs?.();
+      return "lint failed: missing semicolon";
+    },
     currentLogin: async () => "me",
-    detectEvents: (_prev, _next, ctx) => nextEvents.filter((e) => !ctx.handledKeys.includes(e.key)),
-    signatureOf: (e) => (e.kind === "ci_failed" ? "ci:lint" : e.kind),
+    detectEvents: opts.realDiff
+      ? detectEvents
+      : (_prev, _next, ctx) => nextEvents.filter((e) => !ctx.handledKeys.includes(e.key)),
+    signatureOf: opts.realDiff ? signatureOf : (e) => (e.kind === "ci_failed" ? "ci:lint" : e.kind),
     retryBaseMs: 1,
   };
   const watcher = createWatcher(server, deps);
@@ -124,9 +139,15 @@ test("events found while the agent runs are queued, then delivered in one prompt
 
   h.set({ events: [ciFailed("ci-1")] });
   assert.equal((await h.watcher.checkNow("a1")).status, "queued");
-  h.set({ events: [ciFailed("ci-1"), { kind: "merge_conflict", key: "mc-1", detectedAt: "t", baseRef: "main", headSha: "x" }] });
+  h.set({
+    events: [
+      ciFailed("ci-1"),
+      ciFailed("ci-2"),
+      { kind: "merge_conflict", key: "mc-1", detectedAt: "t", baseRef: "main", headSha: "x" },
+    ],
+  });
   const queued = await h.watcher.checkNow("a1");
-  assert.deepEqual(queued.pendingEvents.map((e) => e.key), ["ci-1", "mc-1"]);
+  assert.deepEqual(queued.pendingEvents.map((e) => e.key), ["ci-1", "ci-2", "mc-1"]);
   assert.equal(h.prompts.length, 0, "never prompts during a running turn");
 
   await h.turnAfter();
@@ -137,8 +158,9 @@ test("events found while the agent runs are queued, then delivered in one prompt
   const state = (await h.watcher.status("a1"))!;
   assert.equal(state.status, "fixing");
   assert.deepEqual(state.pendingEvents, []);
-  assert.equal(state.history.filter((e) => e.action === "prompted").length, 2);
-  assert.equal(h.rows.length, 2);
+  assert.equal(state.history.filter((e) => e.action === "prompted").length, 3);
+  assert.deepEqual(state.attempts, { "ci:lint": 1, merge_conflict: 1 }, "one attempt per signature per prompt");
+  assert.equal(h.rows.length, 3);
 
   await h.turnAfter();
   assert.equal((await h.watcher.status("a1"))!.status, "watching");
@@ -232,4 +254,56 @@ test("gh unavailable sets status error with the fix and notifies; transient erro
   const transient = await h.watcher.checkNow("a1");
   assert.equal(transient.status, "watching");
   assert.equal(transient.lastError, "HTTP 502");
+});
+
+test("a turn that starts while failed logs are fetched keeps the events queued for its end", async (t) => {
+  let startTurn: () => Promise<unknown> = async () => {};
+  const h = harness({ onLogs: () => startTurn() });
+  t.after(() => h.watcher.dispose());
+  await enabled(h);
+  startTurn = h.turnBefore;
+  h.set({ events: [ciFailed("ci-1")] });
+  const state = await h.watcher.checkNow("a1");
+  assert.equal(h.prompts.length, 0, "no prompt into a running turn");
+  assert.equal(state.status, "queued");
+  assert.deepEqual(state.attempts, {});
+
+  startTurn = async () => {};
+  await h.turnAfter();
+  assert.equal(h.prompts.length, 1);
+});
+
+test("loop guard pauses after N pushes that keep failing the same checks; re-enabling retries", async (t) => {
+  const h = harness({ realDiff: true, settings: { maxAttemptsPerSignature: 3 } });
+  t.after(() => h.watcher.dispose());
+  await enabled(h);
+  const failingHead = (sha: string) =>
+    snapshot({
+      headSha: sha,
+      checks: [
+        { id: `l-${sha}`, name: "lint", status: "completed", conclusion: "failure", detailsUrl: null },
+        { id: `b-${sha}`, name: "build", status: "completed", conclusion: "success", detailsUrl: null },
+      ],
+    });
+
+  for (const sha of ["sha1", "sha2", "sha3"]) {
+    h.set({ snap: failingHead(sha) });
+    await h.watcher.checkNow("a1");
+    await h.watcher.checkNow("a1"); // unchanged head: not prompted again
+    await h.turnAfter();
+  }
+  assert.equal(h.prompts.length, 3, "one prompt per failing push");
+  assert.deepEqual((await h.watcher.status("a1"))!.attempts, { "ci_failed:lint": 3 });
+
+  h.set({ snap: failingHead("sha4") });
+  const paused = await h.watcher.checkNow("a1");
+  assert.equal(paused.status, "paused");
+  assert.equal(h.prompts.length, 3);
+  await h.watcher.checkNow("a1");
+  assert.equal(h.prompts.length, 3, "a paused signature stays quiet");
+
+  await h.watcher.enable("a1");
+  await h.watcher.checkNow("a1");
+  assert.equal(h.prompts.length, 4, "re-enabling retries the paused failure on the same head");
+  assert.equal((await h.watcher.status("a1"))!.status, "fixing");
 });

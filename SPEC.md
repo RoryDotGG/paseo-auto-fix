@@ -36,7 +36,7 @@ While enabled, Auto-fix polls the PR every `pollIntervalSeconds` (default 60, mi
 
 Each poll fetches a full `PrSnapshot`, compares it with the previous one (`detectEvents`), and acts on the resulting events.
 
-The whole `WatchState` is persisted in the agent's metadata under the key `auto-fix.state`, so watching resumes after a daemon restart or plugin reload. On start, the plugin restores every stored state and restarts the timers of enabled, unfinished ones. Stored data is validated against `WatchStateSchema`; invalid data is treated as absent.
+The whole `WatchState` is persisted in the agent's metadata under the key `auto-fix.state`, so watching resumes after a daemon restart or plugin reload. On start, the plugin restores every stored state and restarts the timers of enabled, unfinished ones. Platform limit: the server entry receives no Paseo SDK (`PluginServerContext` has no `paseo`), so the restore runs on the plugin's first SDK contact after start: any `autofix.*` RPC, the `autofix.changes` subscription, an agent hook (`agent.open.before`, `agent.turn.before`, `agent.turn.after`) or an Auto-fix agent tool call. With the app open this happens almost at once, because its composer pill subscribes; on an unattended daemon, polling resumes only when one of those occurs. Stored data is validated against `WatchStateSchema`; invalid data is treated as absent.
 
 ## Triggers
 
