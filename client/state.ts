@@ -2,7 +2,7 @@ import { useEffect, useSyncExternalStore } from "react";
 import type { WatchState } from "../shared/types";
 
 // One client-wide copy of every agent's WatchState, fed by the autofix.changes subscription and
-// by RPC results, so pills, the panel and commands read the same value without extra requests.
+// by RPC results, so pills, the popover and commands read the same value without extra requests.
 const states = new Map<string, WatchState>();
 const listeners = new Set<() => void>();
 

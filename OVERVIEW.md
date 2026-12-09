@@ -10,9 +10,9 @@ Each action appears as a row in the agent's timeline, and Paseo notifications te
 
 ## Setup
 
-Install the GitHub CLI and sign in with `gh auth login` on the machine running the Paseo daemon. Auto-fix uses that login for every GitHub read, and the agent uses it to reply to reviews. Requires Paseo 0.18 or later.
+Install the GitHub CLI and sign in with `gh auth login` on the machine running the Paseo daemon. Auto-fix uses that login for every GitHub read, and the agent uses it to reply to reviews. Requires Paseo 0.20 or later.
 
-Turn Auto-fix on from the Auto-fix tab, which the Auto-fix pill in an agent's composer opens, or with `/autofix` (`/autofix <PR URL>` picks a PR, `/autofix now` checks immediately, `/autofix off` turns it off). Agents can also check, enable and disable it themselves with the `autofix_status`, `autofix_enable` and `autofix_disable` tools.
+Turn Auto-fix on from the popover that the Auto-fix pill in an agent's composer opens, or with `/autofix` (`/autofix <PR URL>` picks a PR, `/autofix now` checks immediately, `/autofix off` turns it off). Agents can also check, enable and disable it themselves with the `autofix_status`, `autofix_enable` and `autofix_disable` tools.
 
 ## Settings
 
