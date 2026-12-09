@@ -16,7 +16,7 @@ A [Paseo](https://paseo.sh) plugin that brings Claude Desktop's PR Auto-fix to P
 
 ## Requirements
 
-- Paseo 0.18 or later, on both the daemon and the app, with plugins enabled.
+- Paseo 0.20 or later, on both the daemon and the app, with plugins enabled.
 - The GitHub CLI installed on the daemon machine and signed in (`gh auth login`). Auto-fix uses that login for every GitHub read, and the agent uses it to reply to reviews.
 
 ## Install
@@ -29,7 +29,7 @@ Or paste `github:RoryDotGG/paseo-auto-fix` into **Settings > Plugins > Plugin so
 
 ## Usage
 
-- **Composer pill.** The Auto-fix pill above an agent's composer shows the status and opens an Auto-fix tab beside the agent with the on or off switch, PR, checks and recent activity. The switch appears once the agent's branch has a pull request (or one is bound with `/autofix <PR URL>`).
+- **Composer pill.** The Auto-fix pill above an agent's composer shows the status and opens an Auto-fix popover with the on or off switch, PR, checks and recent activity. The switch appears once the agent's branch has a pull request (or one is bound with `/autofix <PR URL>`).
 - **Slash command.**
   - `/autofix` watches the PR of the agent's current branch.
   - `/autofix <PR URL>` watches a specific PR.
