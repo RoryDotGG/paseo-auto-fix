@@ -1,8 +1,8 @@
 {
   "name": "paseo-auto-fix",
   "private": true,
-  "version": "0.2.0",
-  "description": "Watches an agent's GitHub pull request and prompts it to fix failing CI, review feedback and merge conflicts.",
+  "version": "0.2.1",
+  "description": "Autofix for agent pull requests: watches an agent's GitHub PR and prompts it to fix failing CI, review feedback and merge conflicts.",
   "license": "MIT",
   "repository": {
     "type": "git",
