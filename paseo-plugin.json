@@ -1,7 +1,7 @@
 {
   "id": "auto-fix",
   "name": "Auto-fix",
-  "description": "Watches an agent's GitHub pull request and prompts it to fix failing CI, review feedback and merge conflicts.",
+  "description": "Autofix for agent pull requests: watches an agent's GitHub PR and prompts it to fix failing CI, review feedback and merge conflicts.",
   "icon": "assets/icon.png",
   "media": ["assets/screenshot.png"],
   "requirements": {
