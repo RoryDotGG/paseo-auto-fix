@@ -25,13 +25,13 @@ export default function contribute(server: PluginServerContext) {
     await watcher.use(paseo);
     return watcher.findPr(agentId);
   });
-  server.handle(enableRpc, async ({ agentId, prUrl }, { paseo }) => {
+  server.handle(enableRpc, async ({ agentId, prUrls }, { paseo }) => {
     await watcher.use(paseo);
-    return watcher.enable(agentId, prUrl);
+    return watcher.enable(agentId, prUrls);
   });
-  server.handle(disableRpc, async ({ agentId }, { paseo }) => {
+  server.handle(disableRpc, async ({ agentId, prUrls }, { paseo }) => {
     await watcher.use(paseo);
-    return watcher.disable(agentId);
+    return watcher.disable(agentId, prUrls);
   });
   server.handle(checkNowRpc, async ({ agentId }, { paseo }) => {
     await watcher.use(paseo);

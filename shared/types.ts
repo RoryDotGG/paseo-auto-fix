@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-/** The pull request an agent's branch belongs to. */
+/** A pull request an agent is bound to. */
 export const PrRefSchema = z.object({
   owner: z.string(),
   repo: z.string(),
@@ -154,17 +154,16 @@ export const HISTORY_LIMIT = 50;
 /** Agent metadata key that holds the persisted WatchState. */
 export const WATCH_STATE_METADATA_KEY = "auto-fix.state";
 
-/** Per-agent Auto-fix state. Persisted in agent metadata under WATCH_STATE_METADATA_KEY. */
-export const WatchStateSchema = z.object({
-  agentId: z.string(),
-  workspaceId: z.string().nullable(),
-  cwd: z.string(),
-  pr: PrRefSchema.nullable(),
-  enabled: z.boolean(),
+/** Pull requests one agent can watch. Bounds `gh` calls per poll and the size of its metadata. */
+export const MAX_WATCHES = 10;
+
+/** What Auto-fix knows about one bound pull request. */
+export const PrWatchSchema = z.object({
+  pr: PrRefSchema,
   status: WatchStatusSchema,
   /** Human-readable detail for the status, e.g. the fix for an error. */
   statusDetail: z.string(),
-  /** Events detected while the agent was busy, delivered together on the next idle. */
+  /** Events detected while the agent was busy, delivered together once it is idle. */
   pendingEvents: z.array(AutofixEventSchema),
   /** Event keys already prompted or deliberately skipped. */
   handledKeys: z.array(z.string()),
@@ -176,4 +175,28 @@ export const WatchStateSchema = z.object({
   /** Oldest first. Append new entries and drop from the front past HISTORY_LIMIT. */
   history: z.array(HistoryEntrySchema).max(HISTORY_LIMIT),
 });
+export type PrWatch = z.infer<typeof PrWatchSchema>;
+
+/** Per-agent Auto-fix state. Persisted in agent metadata under WATCH_STATE_METADATA_KEY. */
+export const WatchStateSchema = z.object({
+  agentId: z.string(),
+  workspaceId: z.string().nullable(),
+  cwd: z.string(),
+  enabled: z.boolean(),
+  /** One entry per bound pull request, in the order they were bound. */
+  watches: z.array(PrWatchSchema),
+});
 export type WatchState = z.infer<typeof WatchStateSchema>;
+
+/** Most urgent first. */
+const STATUS_ORDER: WatchStatus[] = ["error", "paused", "fixing", "queued", "watching", "idle", "done"];
+
+/** One status for the agent: the most urgent of its pull requests, `done` only when all are. */
+export function overallStatus(state: WatchState): WatchStatus {
+  return STATUS_ORDER.find((status) => state.watches.some((w) => w.status === status)) ?? "idle";
+}
+
+/** `owner/repo#7`, unambiguous when an agent watches pull requests in several repositories. */
+export function prName(pr: PrRef): string {
+  return `${pr.owner}/${pr.repo}#${pr.number}`;
+}

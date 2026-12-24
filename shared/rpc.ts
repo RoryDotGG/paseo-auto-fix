@@ -3,6 +3,7 @@ import { z } from "zod";
 import { PrRefSchema, WatchStateSchema } from "./types";
 
 const agentInput = z.object({ agentId: z.string().min(1) });
+const agentPrsInput = agentInput.extend({ prUrls: z.array(z.string()).optional() });
 
 /** Current Auto-fix state of one agent, or null when it has never been enabled. */
 export const statusRpc = defineRpc({
@@ -11,28 +12,34 @@ export const statusRpc = defineRpc({
   output: WatchStateSchema.nullable(),
 });
 
-/** The agent's bound PR, else its branch's open PR, else null. Read-only: never enables. */
+/** The agent's first bound PR, else its branch's PR, else null. Read-only: never enables. */
 export const findPrRpc = defineRpc({
   name: "autofix.find-pr",
   input: agentInput,
   output: PrRefSchema.nullable(),
 });
 
-/** Enable Auto-fix. Resolves the PR from the agent's cwd branch, or from `prUrl` when given. */
+/**
+ * Enable Auto-fix. With `prUrls`, binds those PRs: added to the bound ones while Auto-fix is on,
+ * replacing them while it is off. Without, turns on every bound PR plus the cwd branch's PR.
+ */
 export const enableRpc = defineRpc({
   name: "autofix.enable",
-  input: agentInput.extend({ prUrl: z.string().optional() }),
+  input: agentPrsInput,
   output: WatchStateSchema,
 });
 
-/** Disable Auto-fix and stop polling. Returns null when the agent was never enabled. */
+/**
+ * Without `prUrls`, disable Auto-fix and stop polling; the bound PRs are kept. With `prUrls`,
+ * unbind only those. Returns null when the agent was never enabled.
+ */
 export const disableRpc = defineRpc({
   name: "autofix.disable",
-  input: agentInput,
+  input: agentPrsInput,
   output: WatchStateSchema.nullable(),
 });
 
-/** Poll the PR now instead of waiting for the next tick. */
+/** Poll every bound PR now instead of waiting for the next tick. */
 export const checkNowRpc = defineRpc({
   name: "autofix.check-now",
   input: agentInput,

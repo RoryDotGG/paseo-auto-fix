@@ -1,10 +1,12 @@
 // Owned by author `engine`.
 import type { AutofixSettings } from "../shared/settings";
-import type { AutofixEvent, WatchState } from "../shared/types";
+import { prName, type AutofixEvent, type PrWatch } from "../shared/types";
 
 export interface PromptExtras {
   /** Output of fetchFailedLogs for the ci_failed events in this batch. */
   failedLogs?: string;
+  /** URLs of the other open PRs Auto-fix watches for this agent. */
+  otherPrs?: string[];
 }
 
 const MAX_BODY = 2_000;
@@ -28,17 +30,16 @@ function quote(text: string): string {
 type Of<K extends AutofixEvent["kind"]> = Extract<AutofixEvent, { kind: K }>;
 
 /**
- * One prompt covering every event in the batch, sent to the agent when it is idle.
- * Thread and comment text comes from `state.lastSnapshot`.
+ * One prompt covering every event in the batch, all from the same PR, sent to the agent when it is
+ * idle. Thread and comment text comes from `watch.lastSnapshot`.
  */
 export function buildPrompt(
   events: AutofixEvent[],
-  state: WatchState,
+  watch: PrWatch,
   settings: AutofixSettings,
   extras: PromptExtras,
 ): string {
-  const pr = state.pr;
-  const snap = state.lastSnapshot;
+  const { pr, lastSnapshot: snap } = watch;
   const of = <K extends AutofixEvent["kind"]>(kind: K) =>
     events.filter((e): e is Of<K> => e.kind === kind);
   const ci = of("ci_failed");
@@ -48,11 +49,16 @@ export function buildPrompt(
   const conflicts = of("merge_conflict");
 
   const out: string[] = [
-    pr
-      ? `This is an automated Auto-fix update for pull request ${pr.url} (${pr.owner}/${pr.repo}#${pr.number}, branch \`${pr.headRef}\` into \`${pr.baseRef}\`).`
-      : "This is an automated Auto-fix update for this agent's pull request.",
+    `This is an automated Auto-fix update for pull request ${pr.url} (${prName(pr)}, branch \`${pr.headRef}\` into \`${pr.baseRef}\`).`,
+    `Work in a checkout of \`${pr.owner}/${pr.repo}\` on branch \`${pr.headRef}\` and push only to that branch. If you are on another branch or in another repository, switch first or use a separate worktree, without losing uncommitted work.`,
     "Handle everything below, then finish with a short summary of what you changed and what you deliberately left unchanged.",
   ];
+
+  if (extras.otherPrs?.length) {
+    out.push(
+      `Auto-fix also watches ${extras.otherPrs.join(", ")} for you and sends their updates separately. Leave them alone for now.`,
+    );
+  }
 
   if (ci.length) {
     const failed = ci.at(-1)!;
@@ -109,7 +115,7 @@ export function buildPrompt(
     ];
     if (settings.replyToThreads) {
       steps.push(
-        `Reply in each review thread with what you changed, or why you made no change: \`gh api graphql -f query='mutation($id:ID!,$body:String!){addPullRequestReviewThreadReply(input:{pullRequestReviewThreadId:$id,body:$body}){comment{id}}}' -f id=THREAD_ID -f body=REPLY\`. Answer conversation comments with \`gh pr comment ${pr?.number ?? ""} --body REPLY\`.`,
+        `Reply in each review thread with what you changed, or why you made no change: \`gh api graphql -f query='mutation($id:ID!,$body:String!){addPullRequestReviewThreadReply(input:{pullRequestReviewThreadId:$id,body:$body}){comment{id}}}' -f id=THREAD_ID -f body=REPLY\`. Answer conversation comments with \`gh pr comment ${pr.url} --body REPLY\`.`,
       );
     }
     if (settings.resolveThreads) {
@@ -124,7 +130,7 @@ export function buildPrompt(
     for (const bot of bots) reviewers.delete(bot);
     if (settings.reRequestReview && reviewers.size) {
       steps.push(
-        `After pushing, re-request review from the reviewers who requested changes: \`gh pr edit ${pr?.number ?? ""} --add-reviewer ${[...reviewers].join(",")}\`.`,
+        `After pushing, re-request review from the reviewers who requested changes: \`gh pr edit ${pr.url} --add-reviewer ${[...reviewers].join(",")}\`.`,
       );
     }
     steps.push("Do not add any AI attribution footer or signature to replies.");

@@ -1,11 +1,44 @@
-import type { AutofixEvent, Check, HistoryAction, PrSnapshot, WatchState } from "../shared/types";
+import {
+  overallStatus,
+  type AutofixEvent,
+  type Check,
+  type HistoryAction,
+  type PrSnapshot,
+  type WatchState,
+  type WatchStatus,
+} from "../shared/types";
 
 const FAILED = new Set<Check["conclusion"]>(["failure", "timed_out", "cancelled", "action_required"]);
 
-/** Short status word for the pill: off, watching, queued, fixing, paused, done or error. */
+/** Short status word: watching, queued, fixing, paused, done or error. */
+export function statusWord(status: WatchStatus): string {
+  return status === "idle" ? "watching" : status;
+}
+
+/** Status word for the whole agent, or off. */
 export function statusHint(state: WatchState | null): string {
-  if (!state?.enabled) return "off";
-  return state.status === "idle" ? "watching" : state.status;
+  return state?.enabled ? statusWord(overallStatus(state)) : "off";
+}
+
+/** The bound PRs that are still open, to turn back on. Empty when none is bound. */
+export function openPrUrls(state: WatchState | null): string[] {
+  return (state?.watches ?? []).filter((w) => w.status !== "done").map((w) => w.pr.url);
+}
+
+const PR_URL = /^https?:\/\/\S+\/pull\/\d+/;
+
+export type AutofixCommand = { action: "now" } | { action: "on" | "off"; prUrls: string[] };
+
+/** Parse `/autofix` arguments: nothing, `now`, `off`, PR URLs, or `off` with PR URLs. */
+export function parseCommand(args: string): AutofixCommand {
+  const words = args.split(/[\s,]+/).filter(Boolean);
+  if (words.length === 1 && words[0] === "now") return { action: "now" };
+  const action = words[0] === "off" ? "off" : "on";
+  const prUrls = action === "off" ? words.slice(1) : words;
+  if (!prUrls.every((url) => PR_URL.test(url))) {
+    throw new Error("Usage: /autofix, /autofix now, /autofix off, /autofix <PR URLs> or /autofix off <PR URLs>");
+  }
+  return { action, prUrls };
 }
 
 export function checkCounts(snapshot: PrSnapshot | null) {
