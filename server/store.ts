@@ -1,12 +1,21 @@
 // Owned by author `engine`. Persists WatchState in agent metadata so it survives restarts.
 import type { PluginHandlerContext } from "@getpaseo/plugin/server";
-import { WATCH_STATE_METADATA_KEY, WatchStateSchema, type WatchState } from "../shared/types";
+import { PrRefSchema, PrWatchSchema, WATCH_STATE_METADATA_KEY, WatchStateSchema, type WatchState } from "../shared/types";
 
 export type PaseoApi = PluginHandlerContext["paseo"];
 
+/** The state as stored up to 0.2.x, when an agent watched one PR. */
+const SinglePrStateSchema = WatchStateSchema.omit({ watches: true })
+  .extend(PrWatchSchema.shape)
+  .extend({ pr: PrRefSchema.nullable() });
+
 function parse(value: unknown): WatchState | null {
   const parsed = WatchStateSchema.safeParse(value);
-  return parsed.success ? parsed.data : null;
+  if (parsed.success) return parsed.data;
+  const single = SinglePrStateSchema.safeParse(value);
+  if (!single.success) return null;
+  const { agentId, workspaceId, cwd, enabled, pr, ...watch } = single.data;
+  return { agentId, workspaceId, cwd, enabled, watches: pr ? [{ ...watch, pr }] : [] };
 }
 
 /** The WatchState stored on the agent, or null when absent or invalid. */

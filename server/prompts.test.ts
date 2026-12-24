@@ -2,13 +2,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { DEFAULT_SETTINGS } from "../shared/settings";
-import type { WatchState } from "../shared/types";
+import type { PrWatch } from "../shared/types";
 import { buildPrompt } from "./prompts";
 
-const state: WatchState = {
-  agentId: "a1", workspaceId: null, cwd: "/repo",
+const state: PrWatch = {
   pr: { owner: "o", repo: "r", number: 7, url: "https://github.com/o/r/pull/7", headRef: "feat", baseRef: "main" },
-  enabled: true, status: "watching", statusDetail: "", pendingEvents: [], handledKeys: [], attempts: {},
+  status: "watching", statusDetail: "", pendingEvents: [], handledKeys: [], attempts: {},
   lastSnapshot: {
     state: "OPEN", isDraft: false, headSha: "abc", mergeable: "MERGEABLE", mergeStateStatus: "CLEAN",
     reviewDecision: "CHANGES_REQUESTED", checks: [], issueComments: [],
@@ -32,7 +31,7 @@ test("review prompt lists threads, follows reply, resolve and re-request setting
   assert.match(prompt, /on its merits/);
   assert.match(prompt, /addPullRequestReviewThreadReply/);
   assert.match(prompt, /resolveReviewThread/);
-  assert.match(prompt, /--add-reviewer alice/);
+  assert.match(prompt, /gh pr edit https:\/\/github.com\/o\/r\/pull\/7 --add-reviewer alice/, "a bare number would resolve in the cwd's repository");
   assert.match(prompt, /AI attribution/);
   assert.ok(prompt.trimEnd().endsWith("Run make check."));
 

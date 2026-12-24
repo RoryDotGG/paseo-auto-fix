@@ -1,10 +1,10 @@
-Auto-fix keeps an agent's pull request moving. Turn it on for an agent whose branch has an open GitHub pull request, and it watches the PR. Whenever the agent is idle, it prompts that agent to fix failing CI, address review feedback and resolve merge conflicts. It stops when the PR is merged or closed.
+Auto-fix keeps an agent's pull request moving. Turn it on for an agent whose branch has an open GitHub pull request, or give it the links of up to 10 pull requests in any repositories, and it watches them. Whenever the agent is idle, it prompts that agent to fix failing CI, address review feedback and resolve merge conflicts. It stops watching a PR when it is merged or closed.
 
 ## How it works
 
-Auto-fix polls the PR with the GitHub CLI (`gh`) every minute by default. It waits for CI on the latest commit to finish before acting, and includes the tail of the failed logs in the prompt. Review feedback is passed on thread by thread. The agent is asked to judge each point on its merits, reply in the thread, resolve what it addressed and re-request review. For merge conflicts it is asked to merge the base branch in, never force push or rewrite history.
+Auto-fix polls each PR with the GitHub CLI (`gh`) every minute by default. It waits for CI on the latest commit to finish before acting, and includes the tail of the failed logs in the prompt. Review feedback is passed on thread by thread. The agent is asked to judge each point on its merits, reply in the thread, resolve what it addressed and re-request review. For merge conflicts it is asked to merge the base branch in, never force push or rewrite history.
 
-Auto-fix never interrupts a running turn. Updates that arrive while the agent works are delivered together, in one prompt, when the turn ends. If the same problem keeps coming back after three prompts, Auto-fix pauses it and notifies you. It resumes once the problem clears, or when you turn Auto-fix off and on again.
+Auto-fix never interrupts a running turn. Updates that arrive while the agent works are delivered when the turn ends, in one prompt per PR that names its repository and branch. If the same problem keeps coming back after three prompts, Auto-fix pauses it and notifies you. It resumes once the problem clears, or when you turn Auto-fix off and on again.
 
 Each action appears as a row in the agent's timeline, and Paseo notifications tell you when Auto-fix pauses, finishes or needs your attention.
 
@@ -12,7 +12,7 @@ Each action appears as a row in the agent's timeline, and Paseo notifications te
 
 Install the GitHub CLI and sign in with `gh auth login` on the machine running the Paseo daemon. Auto-fix uses that login for every GitHub read, and the agent uses it to reply to reviews. Requires Paseo 0.20 or later.
 
-Turn Auto-fix on from the popover that the Auto-fix pill in an agent's composer opens, or with `/autofix` (`/autofix <PR URL>` picks a PR, `/autofix now` checks immediately, `/autofix off` turns it off). Agents can also check, enable and disable it themselves with the `autofix_status`, `autofix_enable` and `autofix_disable` tools.
+Turn Auto-fix on from the popover that the Auto-fix pill in an agent's composer opens, or with `/autofix` (`/autofix <PR URL> <PR URL>` picks one or more PRs, `/autofix now` checks immediately, `/autofix off` turns it off, `/autofix off <PR URL>` drops one PR). Agents can also check, enable and disable it themselves with the `autofix_status`, `autofix_enable` and `autofix_disable` tools.
 
 ## Settings
 
@@ -25,7 +25,7 @@ Turn Auto-fix on from the popover that the Auto-fix pill in an agent's composer 
 
 ## What it reads and sends
 
-Auto-fix reads the PR's state, checks, failed job logs, reviews, review threads and comments from GitHub through `gh`. It sends prompts, which include that PR content, only to the agent it watches, so they reach that agent's provider. It stores its state in that agent's metadata on your daemon. It does not post to GitHub itself; the agent does that when it follows the prompt.
+Auto-fix reads each PR's state, checks, failed job logs, reviews, review threads and comments from GitHub through `gh`. It sends prompts, which include that PR content, only to the agent it watches, so they reach that agent's provider. It stores its state in that agent's metadata on your daemon. It does not post to GitHub itself; the agent does that when it follows the prompt.
 
 Auto-fix does not check who wrote a review or comment, other than skipping your own `gh` account and, if you choose, bots. On a public repository, or one with contributors you do not trust, anyone who can review or comment on the PR can put text in front of the agent and try to steer it. Settings apply to every watched PR, so for such a repository leave Auto-fix and "Enable automatically" off, or turn off the "Changes requested" and "Review comments" triggers and keep "PR conversation comments" off. "Ignore bot comments" skips bot accounts only, not people.
 

@@ -1,18 +1,19 @@
 // Owned by author `engine`. Agent tools so an agent can do what the Auto-fix UI does.
 import { defineAgentTool, type AgentToolDefinition } from "@getpaseo/plugin/server";
 import { z } from "zod";
-import type { WatchState } from "../shared/types";
+import { overallStatus, type WatchState } from "../shared/types";
 import type { Watcher } from "./watcher";
 
 function describe(state: WatchState | null) {
   if (!state) return { text: "Auto-fix has never been enabled for this agent.", structuredContent: null };
   const text = [
-    `Auto-fix is ${state.enabled ? "on" : "off"} (status: ${state.status}${state.statusDetail ? `, ${state.statusDetail}` : ""}).`,
-    state.pr ? `PR: ${state.pr.url}` : "",
-    state.lastError ? `Last error: ${state.lastError}` : "",
-  ]
-    .filter(Boolean)
-    .join("\n");
+    `Auto-fix is ${state.enabled ? `on (status: ${overallStatus(state)})` : "off"}.`,
+    ...state.watches.map((w) => {
+      const status = state.enabled ? w.status : "off";
+      const detail = w.statusDetail ? `, ${w.statusDetail}` : "";
+      return `PR: ${w.pr.url} (${status}${detail})${w.lastError ? `. Last error: ${w.lastError}` : ""}`;
+    }),
+  ].join("\n");
   return { text, structuredContent: state };
 }
 
@@ -21,7 +22,7 @@ export function createAgentTools(watcher: Watcher): AgentToolDefinition[] {
     defineAgentTool({
       name: "autofix_status",
       title: "Auto-fix status",
-      description: "Show whether Auto-fix is watching this agent's pull request, and its current status.",
+      description: "Show which pull requests Auto-fix is watching for this agent, and the status of each.",
       input: z.object({}),
       async execute(_input, { agent, paseo }) {
         await watcher.use(paseo);
@@ -32,21 +33,22 @@ export function createAgentTools(watcher: Watcher): AgentToolDefinition[] {
       name: "autofix_enable",
       title: "Enable Auto-fix",
       description:
-        "Enable Auto-fix for this agent: watch its pull request and prompt it to fix failing CI, review feedback and merge conflicts. Uses the PR of the checked-out branch unless prUrl is given.",
-      input: z.object({ prUrl: z.string().url().optional().describe("Pull request URL to watch") }),
+        "Enable Auto-fix for this agent: watch its pull requests and prompt it to fix failing CI, review feedback and merge conflicts. Uses the PR of the checked-out branch unless prUrl is given. To watch several pull requests, call it once per prUrl: each is added to those already watched.",
+      input: z.object({ prUrl: z.string().url().optional().describe("Pull request URL to add") }),
       async execute({ prUrl }, { agent, paseo }) {
         await watcher.use(paseo);
-        return describe(await watcher.enable(agent.id, prUrl));
+        return describe(await watcher.enable(agent.id, prUrl ? [prUrl] : []));
       },
     }),
     defineAgentTool({
       name: "autofix_disable",
       title: "Disable Auto-fix",
-      description: "Stop Auto-fix watching this agent's pull request.",
-      input: z.object({}),
-      async execute(_input, { agent, paseo }) {
+      description:
+        "Turn Auto-fix off for this agent, or stop watching one pull request when prUrl is given.",
+      input: z.object({ prUrl: z.string().url().optional().describe("Pull request URL to stop watching") }),
+      async execute({ prUrl }, { agent, paseo }) {
         await watcher.use(paseo);
-        return describe(await watcher.disable(agent.id));
+        return describe(await watcher.disable(agent.id, prUrl ? [prUrl] : []));
       },
     }),
   ];

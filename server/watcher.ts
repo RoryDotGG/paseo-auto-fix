@@ -1,14 +1,18 @@
-// Owned by author `engine`. One poll timer per watched agent, a shared gh concurrency limiter,
-// event queueing while the agent runs, the loop guard, timeline rows and notifications.
+// Owned by author `engine`. One poll timer per watched agent covering all its PRs, a shared gh
+// concurrency limiter, event queueing while the agent runs, the loop guard, timeline rows and
+// notifications.
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { autofixSettings, DEFAULT_SETTINGS, type AutofixSettings } from "../shared/settings";
 import { TIMELINE_KIND, TIMELINE_VERSION, type TimelineData } from "../shared/timeline";
 import {
   HISTORY_LIMIT,
+  MAX_WATCHES,
+  prName,
   type AutofixEvent,
   type HistoryAction,
   type PrRef,
   type PrSnapshot,
+  type PrWatch,
   type WatchState,
 } from "../shared/types";
 import { detectEvents, signatureOf } from "./diff";
@@ -20,13 +24,20 @@ export interface Watcher {
   /** Hand the watcher the daemon SDK. The first call restores persisted states and timers. */
   use(paseo: PaseoApi): Promise<void>;
   status(agentId: string): Promise<WatchState | null>;
-  /** The bound PR, else the PR of the agent's checked-out branch, else null. Never enables. */
+  /** The first bound PR, else the PR of the agent's checked-out branch, else null. Never enables. */
   findPr(agentId: string): Promise<PrRef | null>;
-  /** Resolve the PR, persist an enabled WatchState and start polling. */
-  enable(agentId: string, prUrl?: string): Promise<WatchState>;
-  /** Stop polling and persist enabled: false. Null when the agent was never enabled. */
-  disable(agentId: string): Promise<WatchState | null>;
-  /** Poll immediately and return the resulting state. */
+  /**
+   * Resolve the PRs, persist an enabled WatchState and start polling. `prUrls` are added to the
+   * bound PRs while enabled and replace them while disabled. Without `prUrls`, turns on every
+   * bound PR plus the PR of the checked-out branch.
+   */
+  enable(agentId: string, prUrls?: string[]): Promise<WatchState>;
+  /**
+   * Stop polling and persist enabled: false, keeping the bound PRs. With `prUrls`, unbind only
+   * those instead. Null when the agent was never enabled.
+   */
+  disable(agentId: string, prUrls?: string[]): Promise<WatchState | null>;
+  /** Poll every bound PR immediately and return the resulting state. */
   checkNow(agentId: string): Promise<WatchState>;
   list(): Promise<WatchState[]>;
   /** Listen for state changes. With `agentId`, only that agent. Returns an unsubscribe function. */
@@ -81,7 +92,7 @@ function stillValid(event: AutofixEvent, snap: PrSnapshot | null): boolean {
         snap.checks.some((c) => FAILED.has(c.conclusion ?? "") && event.checks.some((e) => e.name === c.name))
       );
     case "merge_conflict":
-      return snap.mergeable === "CONFLICTING";
+      return snap.mergeable === "CONFLICTING" && event.baseRef === (snap.baseRef ?? event.baseRef);
     case "review_threads":
       return event.threadIds.some((id) => snap.threads.some((t) => t.id === id && !t.isResolved && !t.isOutdated));
     default:
@@ -108,6 +119,33 @@ function problemCleared(event: AutofixEvent, snap: PrSnapshot): boolean {
     default:
       return false;
   }
+}
+
+/** PR URL without trailing path, query or case differences, for comparing what users paste. */
+const prKey = (url: string) => (/^https?:\/\/[^/]+\/[^/]+\/[^/]+\/pull\/\d+/i.exec(url)?.[0] ?? url).toLowerCase();
+
+const failureKey = (agentId: string, pr: PrRef) => `${agentId} ${pr.url}`;
+
+/** Finished PRs and PRs stopped on an error are not polled. */
+const isLive = (watch: PrWatch) => watch.status !== "done" && watch.status !== "error";
+
+/** A watch about to be polled for the first time, or again with its paused problems retried. */
+function arm(pr: PrRef, old?: PrWatch): PrWatch {
+  // Forget keys whose latest action was a pause, so re-enabling prompts for them again.
+  const lastAction = new Map(old?.history.map((h) => [h.event.key, h.action]));
+  return {
+    pr,
+    status: "idle",
+    statusDetail: "",
+    // Kept: a queued conversation comment is in lastSnapshot, so it would not be detected again.
+    pendingEvents: old?.pendingEvents ?? [],
+    handledKeys: old?.handledKeys.filter((key) => lastAction.get(key) !== "paused") ?? [],
+    attempts: {},
+    lastSnapshot: old?.lastSnapshot ?? null,
+    lastPolledAt: old?.lastPolledAt ?? null,
+    lastError: null,
+    history: old?.history ?? [],
+  };
 }
 
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -139,6 +177,7 @@ export function createWatcher(server: PluginServerContext, deps: WatcherDeps = d
   const settingsHandle = server.registerSettings(autofixSettings);
   const states = new Map<string, WatchState>();
   const timers = new Map<string, ReturnType<typeof setTimeout>>();
+  /** Consecutive transient failures per PR, by failureKey. */
   const failures = new Map<string, number>();
   /** true while a turn runs. Absent means unknown; ask the SDK. */
   const busy = new Map<string, boolean>();
@@ -193,12 +232,12 @@ export function createWatcher(server: PluginServerContext, deps: WatcherDeps = d
     return state;
   }
 
-  async function notify(settings: AutofixSettings, state: WatchState, title: string, key: string) {
+  async function notify(settings: AutofixSettings, state: WatchState, watch: PrWatch, title: string, key: string) {
     if (!settings.notify) return;
     try {
       await server.notifications.send({
         title,
-        body: state.statusDetail || state.pr?.url || "",
+        body: `${prName(watch.pr)}: ${watch.statusDetail}`,
         key: `${state.agentId}:${key}`,
         open: { type: "agent", agentId: state.agentId },
       });
@@ -207,23 +246,24 @@ export function createWatcher(server: PluginServerContext, deps: WatcherDeps = d
     }
   }
 
-  /** Record an action in history, handledKeys and the agent timeline. Mutates `state`. */
-  async function record(state: WatchState, event: AutofixEvent, action: HistoryAction) {
-    state.history = [...state.history, { event, action, at: new Date().toISOString() }].slice(-HISTORY_LIMIT);
-    if (!state.handledKeys.includes(event.key)) {
-      state.handledKeys = [...state.handledKeys, event.key].slice(-HANDLED_KEYS_LIMIT);
+  /** Record an action in history, handledKeys and the agent timeline. Mutates `watch`. */
+  async function record(agentId: string, watch: PrWatch, event: AutofixEvent, action: HistoryAction) {
+    watch.history = [...watch.history, { event, action, at: new Date().toISOString() }].slice(-HISTORY_LIMIT);
+    if (!watch.handledKeys.includes(event.key)) {
+      watch.handledKeys = [...watch.handledKeys, event.key].slice(-HANDLED_KEYS_LIMIT);
     }
     const data: TimelineData = {
       event,
       action,
       summary: summarise(event, action),
-      prUrl: state.pr?.url ?? "",
+      prUrl: watch.pr.url,
     };
     try {
-      await api().agents.ref(state.agentId).timeline.append({
+      await api().agents.ref(agentId).timeline.append({
         type: "plugin",
+        // Event keys repeat across PRs ("merged"), and a row replaces the one with the same id.
         // A resumed row sits beside the paused row of the same event instead of replacing it.
-        id: `autofix:${action === "resumed" ? "resumed:" : ""}${event.key}`,
+        id: `autofix:${action === "resumed" ? "resumed:" : ""}${prName(watch.pr)}:${event.key}`,
         kind: TIMELINE_KIND,
         version: TIMELINE_VERSION,
         data,
@@ -249,192 +289,203 @@ export function createWatcher(server: PluginServerContext, deps: WatcherDeps = d
   /** (Re)arm the agent's timer. Settings are read here, so changes apply from the next tick. */
   async function schedule(agentId: string, delayMs?: number) {
     const intervalMs = (await readSettings()).pollIntervalSeconds * 1000;
-    const failed = failures.get(agentId) ?? 0;
+    const watches = states.get(agentId)?.watches ?? [];
+    const failed = Math.max(0, ...watches.map((w) => failures.get(failureKey(agentId, w.pr)) ?? 0));
     const wait = delayMs ?? (failed ? Math.min(deps.retryBaseMs * 2 ** (failed - 1), intervalMs) : intervalMs);
     stopTimer(agentId);
     const state = states.get(agentId);
-    if (disposed || !state?.enabled || state.status === "done" || state.status === "error") return;
+    if (disposed || !state?.enabled || !state.watches.some(isLive)) return;
     timers.set(
       agentId,
       setTimeout(() => {
         timers.delete(agentId);
-        void exclusive(agentId, () => poll(agentId))
+        void pollAll(agentId)
           .catch((error) => console.error(`[auto-fix] poll failed for ${agentId}: ${errorText(error)}`))
           .finally(() => schedule(agentId));
       }, wait),
     );
   }
 
-  /** Send one prompt for `events`, minus signatures the loop guard has paused. Mutates `state`. */
-  async function deliver(state: WatchState, events: AutofixEvent[], settings: AutofixSettings) {
+  /**
+   * Send one prompt for `events`, all from `watch`, minus signatures the loop guard has paused.
+   * Mutates `watch`.
+   */
+  async function deliver(state: WatchState, watch: PrWatch, events: AutofixEvent[], settings: AutofixSettings) {
+    const { agentId, cwd } = state;
+    const { pr } = watch;
     const allowed: AutofixEvent[] = [];
     let paused = false;
     for (const event of events) {
       const sig = deps.signatureOf(event);
-      if ((state.attempts[sig] ?? 0) >= settings.maxAttemptsPerSignature) {
-        await record(state, event, "paused");
+      if ((watch.attempts[sig] ?? 0) >= settings.maxAttemptsPerSignature) {
+        await record(agentId, watch, event, "paused");
         paused = true;
-        state.statusDetail = `${summarise(event, "paused")}. Fix it yourself or re-enable Auto-fix.`;
-        await notify(settings, state, "Auto-fix paused", `paused:${sig}`);
+        watch.statusDetail = `${summarise(event, "paused")}. Fix it yourself or re-enable Auto-fix.`;
+        await notify(settings, state, watch, "Auto-fix paused", `${pr.url}:paused:${sig}`);
       } else {
         allowed.push(event);
       }
     }
-    state.pendingEvents = [];
+    watch.pendingEvents = [];
     if (!allowed.length) {
-      if (paused) state.status = "paused";
+      if (paused) watch.status = "paused";
       return;
     }
     let failedLogs = "";
     const failing = allowed.flatMap((e) => (e.kind === "ci_failed" ? e.checks : []));
-    if (failing.length && state.pr) {
-      const pr = state.pr;
-      failedLogs = await gh(() => deps.fetchFailedLogs(state.cwd, pr, failing, LOG_BYTES)).catch(() => "");
+    if (failing.length) {
+      failedLogs = await gh(() => deps.fetchFailedLogs(cwd, pr, failing, LOG_BYTES)).catch(() => "");
     }
     // A turn may have started while the logs were fetched: keep the events for its end.
-    if (busy.get(state.agentId)) {
-      queue(state, allowed);
+    if (busy.get(agentId)) {
+      queue(watch, allowed);
       return;
     }
-    busy.set(state.agentId, true);
+    const otherPrs = state.watches.filter((w) => w !== watch && w.status !== "done").map((w) => w.pr.url);
+    busy.set(agentId, true);
     try {
-      await api().agents.ref(state.agentId).send(buildPrompt(allowed, state, settings, { failedLogs }));
+      await api().agents.ref(agentId).send(buildPrompt(allowed, watch, settings, { failedLogs, otherPrs }));
     } catch (error) {
-      busy.delete(state.agentId);
-      state.pendingEvents = allowed;
-      state.status = "queued";
-      state.lastError = `Could not prompt the agent: ${errorText(error)}`;
+      busy.delete(agentId);
+      watch.pendingEvents = allowed;
+      watch.status = "queued";
+      watch.lastError = `Could not prompt the agent: ${errorText(error)}`;
       return;
     }
     // One prompt is one attempt per signature, however many of its events it carried.
     for (const sig of new Set(allowed.map(deps.signatureOf))) {
-      state.attempts = { ...state.attempts, [sig]: (state.attempts[sig] ?? 0) + 1 };
+      watch.attempts = { ...watch.attempts, [sig]: (watch.attempts[sig] ?? 0) + 1 };
     }
-    for (const event of allowed) await record(state, event, "prompted");
-    state.status = "fixing";
-    state.statusDetail = summarise(allowed[0]!, "prompted");
+    for (const event of allowed) await record(agentId, watch, event, "prompted");
+    watch.status = "fixing";
+    watch.statusDetail = summarise(allowed[0]!, "prompted");
   }
 
   /** Paused signatures (attempts at the limit) with the event that paused each. */
-  function activePauses(state: WatchState, settings: AutofixSettings) {
+  function activePauses(watch: PrWatch, settings: AutofixSettings) {
     const pauses = new Map<string, AutofixEvent>();
-    for (const entry of [...state.history].reverse()) {
+    for (const entry of [...watch.history].reverse()) {
       if (entry.action !== "paused") continue;
       const sig = deps.signatureOf(entry.event);
-      if (!pauses.has(sig) && (state.attempts[sig] ?? 0) >= settings.maxAttemptsPerSignature) pauses.set(sig, entry.event);
+      if (!pauses.has(sig) && (watch.attempts[sig] ?? 0) >= settings.maxAttemptsPerSignature) pauses.set(sig, entry.event);
     }
     return pauses;
   }
 
-  /** Resume every paused signature whose problem `snap` shows is gone. Mutates `state`. */
-  async function resumeCleared(state: WatchState, snap: PrSnapshot, settings: AutofixSettings) {
-    for (const [sig, event] of activePauses(state, settings)) {
+  /** Resume every paused signature whose problem `snap` shows is gone. Mutates `watch`. */
+  async function resumeCleared(agentId: string, watch: PrWatch, snap: PrSnapshot, settings: AutofixSettings) {
+    for (const [sig, event] of activePauses(watch, settings)) {
       if (!problemCleared(event, snap)) continue;
-      const { [sig]: _cleared, ...rest } = state.attempts;
-      state.attempts = rest;
-      await record(state, event, "resumed");
+      const { [sig]: _cleared, ...rest } = watch.attempts;
+      watch.attempts = rest;
+      await record(agentId, watch, event, "resumed");
     }
   }
 
   /** Status with nothing in flight: paused while any signature is paused, otherwise watching. */
-  function rest(state: WatchState, settings: AutofixSettings) {
-    const paused = [...activePauses(state, settings).values()].at(0);
-    state.status = paused ? "paused" : "watching";
-    state.statusDetail = paused ? `${summarise(paused, "paused")}. Fix it yourself or re-enable Auto-fix.` : "";
+  function rest(watch: PrWatch, settings: AutofixSettings) {
+    const paused = [...activePauses(watch, settings).values()].at(0);
+    watch.status = paused ? "paused" : "watching";
+    watch.statusDetail = paused ? `${summarise(paused, "paused")}. Fix it yourself or re-enable Auto-fix.` : "";
   }
 
-  /** Deliver now when idle, otherwise queue. Mutates `state`. */
-  async function act(state: WatchState, events: AutofixEvent[], settings: AutofixSettings) {
-    if (!events.length) return;
-    if (await isIdle(state.agentId)) await deliver(state, events, settings);
-    else queue(state, events);
+  function queue(watch: PrWatch, events: AutofixEvent[]) {
+    watch.pendingEvents = events;
+    watch.status = "queued";
+    watch.statusDetail = `${events.length} update${events.length === 1 ? "" : "s"} waiting for the agent to finish`;
   }
 
-  function queue(state: WatchState, events: AutofixEvent[]) {
-    state.pendingEvents = events;
-    state.status = "queued";
-    state.statusDetail = `${events.length} update${events.length === 1 ? "" : "s"} waiting for the agent to finish`;
+  /** Poll every bound PR, taking the agent's lock per PR so hooks and RPCs run in between. */
+  async function pollAll(agentId: string) {
+    for (const { pr } of states.get(agentId)?.watches ?? []) {
+      await exclusive(agentId, () => pollPr(agentId, pr));
+    }
   }
 
-  async function poll(agentId: string): Promise<WatchState> {
+  async function pollPr(agentId: string, pr: PrRef): Promise<void> {
     const current = states.get(agentId);
-    if (!current) throw new Error("Auto-fix is not enabled for this agent");
-    if (!current.enabled || !current.pr || current.status === "done") return current;
+    if (!current?.enabled) return;
     const state = structuredClone(current);
-    const pr = current.pr;
+    const watch = state.watches.find((w) => w.pr.url === pr.url);
+    if (!watch || !isLive(watch)) return;
     const settings = await readSettings();
     try {
       selfLogin ??= await gh(() => deps.currentLogin(state.cwd));
-      const snapshot = await gh(() => deps.fetchSnapshot(state.cwd, pr));
-      const events = deps.detectEvents(state.lastSnapshot, snapshot, {
+      const snapshot = await gh(() => deps.fetchSnapshot(state.cwd, watch.pr));
+      // GitHub moves a stacked PR to a new base when its old one merges.
+      watch.pr.baseRef = snapshot.baseRef ?? watch.pr.baseRef;
+      const events = deps.detectEvents(watch.lastSnapshot, snapshot, {
         selfLogin,
-        baseRef: pr.baseRef,
+        baseRef: watch.pr.baseRef,
         settings,
-        handledKeys: state.handledKeys,
+        handledKeys: watch.handledKeys,
       });
-      state.lastSnapshot = snapshot;
-      state.lastPolledAt = snapshot.fetchedAt;
-      state.lastError = null;
-      failures.delete(agentId);
+      watch.lastSnapshot = snapshot;
+      watch.lastPolledAt = snapshot.fetchedAt;
+      watch.lastError = null;
+      failures.delete(failureKey(agentId, pr));
 
       const end = events.find((e) => e.kind === "merged" || e.kind === "closed");
       if (end || snapshot.state !== "OPEN") {
-        if (end) await record(state, end, "skipped");
-        state.status = "done";
-        state.statusDetail = snapshot.state === "MERGED" ? "PR merged" : "PR closed";
-        state.pendingEvents = [];
-        stopTimer(agentId);
+        if (end) await record(agentId, watch, end, "skipped");
+        watch.status = "done";
+        watch.statusDetail = snapshot.state === "MERGED" ? "PR merged" : "PR closed";
+        watch.pendingEvents = [];
         await commit(state);
-        await notify(settings, state, `Auto-fix: ${state.statusDetail}`, "done");
-        return state;
+        await notify(settings, state, watch, `Auto-fix: ${watch.statusDetail}`, `${pr.url}:done`);
+        return;
       }
-      for (const e of events) if (e.kind === "checks_passed") await record(state, e, "skipped");
+      for (const e of events) if (e.kind === "checks_passed") await record(agentId, watch, e, "skipped");
 
-      await resumeCleared(state, snapshot, settings);
-      state.pendingEvents = state.pendingEvents.filter((e) => stillValid(e, snapshot));
-      const queued = new Set(state.pendingEvents.map((e) => e.key));
-      const batch = [...state.pendingEvents, ...events.filter((e) => ACTIONABLE.has(e.kind) && !queued.has(e.key))];
+      await resumeCleared(agentId, watch, snapshot, settings);
+      watch.pendingEvents = watch.pendingEvents.filter((e) => stillValid(e, snapshot));
+      const queued = new Set(watch.pendingEvents.map((e) => e.key));
+      const batch = [...watch.pendingEvents, ...events.filter((e) => ACTIONABLE.has(e.kind) && !queued.has(e.key))];
       const settledStatus =
-        state.status === "idle" ||
-        state.status === "error" ||
-        state.status === "watching" ||
-        state.status === "paused" ||
-        (state.status === "queued" && !state.pendingEvents.length) ||
-        (state.status === "fixing" && (await isIdle(agentId)));
-      if (settledStatus) rest(state, settings);
-      await act(state, batch, settings);
+        watch.status === "idle" ||
+        watch.status === "watching" ||
+        watch.status === "paused" ||
+        (watch.status === "queued" && !watch.pendingEvents.length) ||
+        (watch.status === "fixing" && (await isIdle(agentId)));
+      if (settledStatus) rest(watch, settings);
+      if (batch.length) {
+        if (await isIdle(agentId)) await deliver(state, watch, batch, settings);
+        else queue(watch, batch);
+      }
     } catch (error) {
       if (error instanceof GhUnavailableError) {
-        state.status = "error";
-        state.statusDetail = error.fix;
-        state.lastError = error.message;
-        stopTimer(agentId);
+        watch.status = "error";
+        watch.statusDetail = error.fix;
+        watch.lastError = error.message;
         await commit(state);
-        await notify(settings, state, "Auto-fix needs attention", "error");
-        return state;
+        // Not keyed by PR: a missing gh login fails every PR at once and needs one notification.
+        await notify(settings, state, watch, "Auto-fix needs attention", "error");
+        return;
       }
-      failures.set(agentId, (failures.get(agentId) ?? 0) + 1);
-      state.lastError = errorText(error);
+      failures.set(failureKey(agentId, pr), (failures.get(failureKey(agentId, pr)) ?? 0) + 1);
+      watch.lastError = errorText(error);
     }
-    return commit(state);
+    await commit(state);
   }
 
   async function onTurnAfter(agentId: string) {
     busy.set(agentId, false);
     await exclusive(agentId, async () => {
       const current = states.get(agentId);
-      if (!current?.enabled || current.status === "done") return;
+      if (!current?.enabled) return;
       const state = structuredClone(current);
-      // Drop queued events a later poll showed are fixed or superseded (e.g. a new push).
-      state.pendingEvents = state.pendingEvents.filter((e) => stillValid(e, state.lastSnapshot));
-      if (state.pendingEvents.length) {
-        await deliver(state, state.pendingEvents, await readSettings());
-      } else if (state.status === "fixing" || state.status === "queued") {
-        rest(state, await readSettings());
-      } else {
-        return;
+      const settings = await readSettings();
+      let changed = false;
+      for (const watch of state.watches) {
+        if (watch.status !== "fixing" && watch.status !== "queued") continue;
+        changed = true;
+        // Drop queued events a later poll showed are fixed or superseded (e.g. a new push).
+        watch.pendingEvents = watch.pendingEvents.filter((e) => stillValid(e, watch.lastSnapshot));
+        if (!watch.pendingEvents.length) rest(watch, settings);
+        // One PR per prompt: once one is delivered the agent is busy and the rest stay queued.
+        else if (!busy.get(agentId)) await deliver(state, watch, watch.pendingEvents, settings);
       }
-      await commit(state);
+      if (changed) await commit(state);
     });
   }
 
@@ -445,7 +496,7 @@ export function createWatcher(server: PluginServerContext, deps: WatcherDeps = d
     autoEnableTried.set(agentId, Date.now());
     const pr = await gh(() => deps.resolvePr(cwd)).catch(() => null);
     if (pr && !states.has(agentId)) {
-      await enable(agentId, pr.url).catch((error) =>
+      await enable(agentId, [pr.url]).catch((error) =>
         console.error(`[auto-fix] auto-enable failed for ${agentId}: ${errorText(error)}`),
       );
     }
@@ -469,45 +520,74 @@ export function createWatcher(server: PluginServerContext, deps: WatcherDeps = d
     await restored;
   }
 
-  async function enable(agentId: string, prUrl?: string): Promise<WatchState> {
+  /** The PRs an enable call names: `prUrls`, else every unfinished bound PR plus the branch's PR. */
+  async function resolveTargets(cwd: string, prUrls: string[], bound: PrRef[]): Promise<PrRef[]> {
+    try {
+      if (prUrls.length) {
+        return await Promise.all(
+          prUrls.map(async (url) => {
+            const pr = await gh(() => deps.resolvePr(cwd, url));
+            if (!pr) throw new Error(`No pull request found at ${url}`);
+            return pr;
+          }),
+        );
+      }
+      const branch = await gh(() => deps.resolvePr(cwd)).catch((error) => {
+        // PRs bound by URL do not need cwd to be a repository or its branch to have a PR.
+        if (bound.length) return null;
+        throw error;
+      });
+      if (!branch && !bound.length) throw new Error(`No pull request found for the branch checked out in ${cwd}`);
+      return branch ? [...bound, branch] : bound;
+    } catch (error) {
+      if (error instanceof GhUnavailableError) throw new Error(`${error.message}. ${error.fix}`);
+      throw error;
+    }
+  }
+
+  async function enable(agentId: string, prUrls: string[] = []): Promise<WatchState> {
     return exclusive(agentId, async () => {
       const ref = api().agents.ref(agentId);
       await ref.refresh();
       const cwd = ref.cwd;
       if (!cwd) throw new Error(`Agent ${agentId} was not found`);
-      let pr;
-      try {
-        pr = await gh(() => deps.resolvePr(cwd, prUrl));
-      } catch (error) {
-        if (error instanceof GhUnavailableError) throw new Error(`${error.message}. ${error.fix}`);
-        throw error;
-      }
-      if (!pr) throw new Error(prUrl ? `No pull request found at ${prUrl}` : `No pull request found for the branch checked out in ${cwd}`);
       const previous = states.get(agentId) ?? (await loadState(api(), agentId));
-      const samePr = previous?.pr?.url === pr.url;
-      // Re-enabling retries paused problems: forget keys whose latest action was a pause.
-      const lastAction = new Map(previous?.history.map((h) => [h.event.key, h.action]));
-      const retry = (key: string) => lastAction.get(key) !== "paused";
-      failures.delete(agentId);
-      await commit({
-        agentId,
-        workspaceId: ref.workspaceId,
-        cwd,
-        pr,
-        enabled: true,
-        status: "idle",
-        statusDetail: "",
-        pendingEvents: [],
-        handledKeys: samePr ? previous.handledKeys.filter(retry) : [],
-        attempts: {},
-        lastSnapshot: samePr ? previous.lastSnapshot : null,
-        lastPolledAt: samePr ? previous.lastPolledAt : null,
-        lastError: null,
-        history: previous?.history ?? [],
-      });
+      const bound = previous?.watches ?? [];
+      const unfinished = bound.filter((w) => w.status !== "done");
+      const targets = await resolveTargets(cwd, prUrls, unfinished.map((w) => w.pr));
+
+      // Named PRs are (re)armed. Others stay as they are while Auto-fix is on, and drop off the
+      // list when they are finished or Auto-fix was off.
+      const byUrl = new Map(targets.map((pr) => [pr.url, pr]));
+      const watches: PrWatch[] = [];
+      for (const watch of bound) {
+        const pr = byUrl.get(watch.pr.url);
+        if (pr) watches.push(arm(pr, watch));
+        else if (previous?.enabled && watch.status !== "done") watches.push(watch);
+        byUrl.delete(watch.pr.url);
+      }
+      for (const pr of byUrl.values()) watches.push(arm(pr));
+      if (watches.length > MAX_WATCHES) {
+        throw new Error(`Auto-fix can watch up to ${MAX_WATCHES} pull requests per agent, and this would make ${watches.length}`);
+      }
+
+      for (const pr of targets) failures.delete(failureKey(agentId, pr));
+      const state = await commit({ agentId, workspaceId: ref.workspaceId, cwd, enabled: true, watches });
       await schedule(agentId, 0);
-      return states.get(agentId)!;
+      return state;
     });
+  }
+
+  /** Forget the PRs at `prUrls`; Auto-fix turns off when none is left. */
+  function unbind(state: WatchState, prUrls: string[]): WatchState {
+    const keys = new Set(prUrls.map(prKey));
+    const removed = state.watches.filter((w) => keys.has(prKey(w.pr.url)));
+    for (const url of prUrls) {
+      if (!removed.some((w) => prKey(w.pr.url) === prKey(url))) throw new Error(`Auto-fix is not watching ${url}`);
+    }
+    for (const { pr } of removed) failures.delete(failureKey(state.agentId, pr));
+    const watches = state.watches.filter((w) => !removed.includes(w));
+    return { ...state, watches, enabled: state.enabled && watches.length > 0 };
   }
 
   removers.push(
@@ -526,7 +606,7 @@ export function createWatcher(server: PluginServerContext, deps: WatcherDeps = d
       stopTimer(agent.id);
       states.delete(agent.id);
       busy.delete(agent.id);
-      failures.delete(agent.id);
+      for (const key of [...failures.keys()]) if (key.startsWith(`${agent.id} `)) failures.delete(key);
     }),
   );
 
@@ -536,8 +616,8 @@ export function createWatcher(server: PluginServerContext, deps: WatcherDeps = d
       return states.get(agentId) ?? (await loadState(api(), agentId));
     },
     async findPr(agentId) {
-      const bound = (states.get(agentId) ?? (await loadState(api(), agentId)))?.pr;
-      if (bound) return bound;
+      const bound = (states.get(agentId) ?? (await loadState(api(), agentId)))?.watches[0];
+      if (bound) return bound.pr;
       const ref = api().agents.ref(agentId);
       await ref.refresh();
       if (!ref.cwd) throw new Error(`Agent ${agentId} was not found`);
@@ -545,28 +625,40 @@ export function createWatcher(server: PluginServerContext, deps: WatcherDeps = d
       return gh(() => deps.resolvePr(cwd));
     },
     enable,
-    async disable(agentId) {
+    async disable(agentId, prUrls = []) {
       return exclusive(agentId, async () => {
-        stopTimer(agentId);
         const current = states.get(agentId) ?? (await loadState(api(), agentId));
         if (!current) return null;
-        return commit({ ...current, enabled: false, status: "idle", statusDetail: "Auto-fix is off", pendingEvents: [] });
+        const state = await commit(
+          prUrls.length
+            ? unbind(current, prUrls)
+            : {
+                ...current,
+                enabled: false,
+                watches: current.watches.map((w) =>
+                  w.status === "done" ? w : { ...w, status: "idle", statusDetail: "", pendingEvents: [] },
+                ),
+              },
+        );
+        if (!state.enabled) stopTimer(agentId);
+        return state;
       });
     },
     async checkNow(agentId) {
       const state = await exclusive(agentId, async () => {
-        if (!states.has(agentId)) {
-          const stored = await loadState(api(), agentId);
-          if (stored) states.set(agentId, stored);
-        }
-        const current = states.get(agentId);
+        const current = states.get(agentId) ?? (await loadState(api(), agentId));
         if (!current?.enabled) throw new Error("Auto-fix is not enabled for this agent");
-        // An explicit check retries a state that stopped on an error.
-        if (current.status === "error") states.set(agentId, { ...current, status: "watching" });
-        return poll(agentId);
+        // An explicit check retries PRs that stopped on an error.
+        const retried: WatchState = {
+          ...current,
+          watches: current.watches.map((w) => (w.status === "error" ? { ...w, status: "watching" } : w)),
+        };
+        states.set(agentId, retried);
+        return retried;
       });
+      await pollAll(agentId);
       await schedule(agentId);
-      return state;
+      return states.get(agentId) ?? state;
     },
     async list() {
       return [...states.values()];

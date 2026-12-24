@@ -1,5 +1,5 @@
 import type { PluginAgentCommandContext, PluginClientContext } from "@getpaseo/plugin/client";
-import { statusHint } from "./client/format";
+import { openPrUrls, parseCommand, statusHint } from "./client/format";
 import { AutofixPill } from "./client/pill";
 import { AutofixSettingsScreen } from "./client/settings";
 import { announce, clearStates, getState, putState } from "./client/state";
@@ -8,23 +8,23 @@ import { changesSubscription, checkNowRpc, disableRpc, enableRpc, listRpc } from
 import { TIMELINE_KIND, TIMELINE_VERSION, TimelineDataSchema } from "./shared/timeline";
 import type { WatchState } from "./shared/types";
 
-const PR_URL = /^https?:\/\/\S+\/pull\/\d+/;
-
-function prName(state: WatchState): string {
-  return state.pr ? `PR #${state.pr.number}` : "the PR";
+function prNames(state: WatchState): string {
+  return state.watches.map((w) => `PR #${w.pr.number}`).join(", ");
 }
 
 type Rpc = PluginAgentCommandContext["rpc"];
 
-async function enable(rpc: Rpc, agentId: string, prUrl?: string) {
-  const state = await rpc(enableRpc, prUrl ? { agentId, prUrl } : { agentId });
+async function enable(rpc: Rpc, agentId: string, prUrls: string[]) {
+  const state = await rpc(enableRpc, { agentId, prUrls });
   putState(state);
-  announce({ agentId, message: `Auto-fix on for ${prName(state)}`, variant: "success" });
+  announce({ agentId, message: `Auto-fix on for ${prNames(state)}`, variant: "success" });
 }
 
-async function disable(rpc: Rpc, agentId: string) {
-  putState(await rpc(disableRpc, { agentId }));
-  announce({ agentId, message: "Auto-fix off", variant: "info" });
+async function disable(rpc: Rpc, agentId: string, prUrls: string[]) {
+  const state = await rpc(disableRpc, { agentId, prUrls });
+  putState(state);
+  const message = state?.enabled ? `Auto-fix still on for ${prNames(state)}` : "Auto-fix off";
+  announce({ agentId, message, variant: "info" });
 }
 
 export default function contribute(client: PluginClientContext) {
@@ -38,25 +38,21 @@ export default function contribute(client: PluginClientContext) {
 
   const removeSlash = client.addSlashCommand({
     name: "autofix",
-    description: "Watch this agent's PR and fix CI, reviews and conflicts",
-    argumentHint: "[off | now | PR URL]",
+    description: "Watch this agent's PRs and fix CI, reviews and conflicts",
+    argumentHint: "[now | PR URLs | off [PR URLs]]",
     context: "agent",
     async onSubmit({ args, agent, rpc }) {
-      const arg = args.trim();
-      if (arg === "") return enable(rpc, agent.id);
-      if (arg === "off") return disable(rpc, agent.id);
-      if (arg === "now") {
-        const state = await rpc(checkNowRpc, { agentId: agent.id });
-        putState(state);
-        announce({
-          agentId: agent.id,
-          message: `Checked ${prName(state)}: ${statusHint(state)}`,
-          variant: state.status === "error" ? "error" : "success",
-        });
-        return;
-      }
-      if (PR_URL.test(arg)) return enable(rpc, agent.id, arg);
-      throw new Error("Usage: /autofix, /autofix off, /autofix now or /autofix <PR URL>");
+      const command = parseCommand(args);
+      if (command.action === "on") return enable(rpc, agent.id, command.prUrls);
+      if (command.action === "off") return disable(rpc, agent.id, command.prUrls);
+      const state = await rpc(checkNowRpc, { agentId: agent.id });
+      putState(state);
+      const status = statusHint(state);
+      announce({
+        agentId: agent.id,
+        message: `Checked ${prNames(state)}: ${status}`,
+        variant: status === "error" ? "error" : "success",
+      });
     },
   });
 
@@ -67,8 +63,9 @@ export default function contribute(client: PluginClientContext) {
     keywords: ["autofix", "pull request", "ci", "review"],
     context: "agent",
     async onSelect({ agent, rpc }) {
-      if (getState(agent.id)?.enabled) await disable(rpc, agent.id);
-      else await enable(rpc, agent.id);
+      const state = getState(agent.id);
+      if (state?.enabled) await disable(rpc, agent.id, []);
+      else await enable(rpc, agent.id, openPrUrls(state));
     },
   });
 
