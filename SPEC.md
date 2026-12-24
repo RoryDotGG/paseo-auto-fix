@@ -80,7 +80,7 @@ Replies must not include any AI attribution footer or signature.
 
 ### Merge conflicts (`triggers.mergeConflicts`)
 
-When `mergeable` is `CONFLICTING`, Auto-fix asks the agent to merge the base branch into the PR branch, resolve the conflicts, run the project's checks, and push. It must not force push or rewrite history. `UNKNOWN` mergeability is not a conflict; GitHub is still computing it.
+When `mergeable` is `CONFLICTING`, Auto-fix asks the agent to merge the base branch into the PR branch, resolve the conflicts, run the project's checks, and push. It must not force push or rewrite history. `UNKNOWN` mergeability is not a conflict; GitHub is still computing it. The base branch is read on every poll, so a stacked PR that GitHub retargets is merged with its new base.
 
 ## Delivery and batching
 

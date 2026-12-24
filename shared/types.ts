@@ -77,6 +77,8 @@ export const PrSnapshotSchema = z.object({
   state: PrStateSchema,
   isDraft: z.boolean(),
   headSha: z.string(),
+  /** Current base branch. GitHub changes it when a stacked PR's base merges. Absent before 0.3.0. */
+  baseRef: z.string().optional(),
   mergeable: MergeableSchema,
   mergeStateStatus: z.string(),
   reviewDecision: ReviewDecisionSchema,

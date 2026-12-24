@@ -22,7 +22,7 @@ export const SNAPSHOT_QUERY = `
 query($owner: String!, $name: String!, $number: Int!) {
   repository(owner: $owner, name: $name) {
     pullRequest(number: $number) {
-      state isDraft headRefOid mergeable mergeStateStatus reviewDecision
+      state isDraft headRefOid baseRefName mergeable mergeStateStatus reviewDecision
       commits(last: 1) { nodes { commit { statusCheckRollup { contexts(first: 100) { nodes {
         __typename
         ... on CheckRun { id name status conclusion detailsUrl startedAt
@@ -196,6 +196,7 @@ interface GqlPr {
   state: PrSnapshot["state"];
   isDraft: boolean;
   headRefOid: string;
+  baseRefName: string;
   mergeable: PrSnapshot["mergeable"];
   mergeStateStatus: string;
   reviewDecision: PrSnapshot["reviewDecision"] | "";
@@ -297,6 +298,7 @@ export function parseSnapshot(json: SnapshotResponse, fetchedAt: string): PrSnap
     state: pr.state,
     isDraft: pr.isDraft,
     headSha: pr.headRefOid,
+    baseRef: pr.baseRefName,
     mergeable: pr.mergeable,
     mergeStateStatus: pr.mergeStateStatus,
     reviewDecision: pr.reviewDecision || null,

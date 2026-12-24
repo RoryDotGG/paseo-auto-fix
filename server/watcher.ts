@@ -92,7 +92,7 @@ function stillValid(event: AutofixEvent, snap: PrSnapshot | null): boolean {
         snap.checks.some((c) => FAILED.has(c.conclusion ?? "") && event.checks.some((e) => e.name === c.name))
       );
     case "merge_conflict":
-      return snap.mergeable === "CONFLICTING";
+      return snap.mergeable === "CONFLICTING" && event.baseRef === (snap.baseRef ?? event.baseRef);
     case "review_threads":
       return event.threadIds.some((id) => snap.threads.some((t) => t.id === id && !t.isResolved && !t.isOutdated));
     default:
@@ -412,6 +412,8 @@ export function createWatcher(server: PluginServerContext, deps: WatcherDeps = d
     try {
       selfLogin ??= await gh(() => deps.currentLogin(state.cwd));
       const snapshot = await gh(() => deps.fetchSnapshot(state.cwd, watch.pr));
+      // GitHub moves a stacked PR to a new base when its old one merges.
+      watch.pr.baseRef = snapshot.baseRef ?? watch.pr.baseRef;
       const events = deps.detectEvents(watch.lastSnapshot, snapshot, {
         selfLogin,
         baseRef: watch.pr.baseRef,

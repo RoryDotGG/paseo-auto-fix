@@ -584,3 +584,20 @@ test("no more than MAX_WATCHES PRs can be bound to one agent", async (t) => {
   await assert.rejects(h.watcher.enable("a1", [PR.url]), /up to 10 pull requests/);
   assert.equal((await h.watcher.status("a1"))!.watches.length, MAX_WATCHES);
 });
+
+test("a stacked PR retargeted by GitHub is asked to merge its new base, even with the old conflict queued", async (t) => {
+  const h = harness({ realDiff: true });
+  t.after(() => h.watcher.dispose());
+  await enabled(h);
+  await h.turnBefore();
+  const conflict = (baseRef: string) => ({ ...green("sha1"), mergeable: "CONFLICTING" as const, baseRef });
+  h.set({ snap: conflict("stack-1") });
+  await h.check();
+  h.set({ snap: conflict("uat") });
+  const watch = await h.check();
+  assert.equal(watch.pr.baseRef, "uat");
+  assert.equal(watch.pendingEvents.length, 1, "the conflict with the old base is dropped");
+  await h.turnAfter();
+  assert.match(h.prompts[0]!, /git merge origin\/uat/);
+  assert.doesNotMatch(h.prompts[0]!, /stack-1/);
+});
