@@ -33,7 +33,7 @@ export function createAgentTools(watcher: Watcher): AgentToolDefinition[] {
       name: "autofix_enable",
       title: "Enable Auto-fix",
       description:
-        "Enable Auto-fix for this agent: watch its pull requests and prompt it to fix failing CI, review feedback and merge conflicts. Uses the PR of the checked-out branch unless prUrl is given. To watch several pull requests, call it once per prUrl: each is added to those already watched.",
+        "Enable Auto-fix for this agent: watch its pull requests and prompt it to fix failing CI, review feedback and merge conflicts. Uses the PR of the checked-out branch unless prUrl is given. While Auto-fix is on, a new pull request on the checked-out branch is added on its own. When you open one from another branch, worktree or repository, call this with its prUrl: it is added to those already watched.",
       input: z.object({ prUrl: z.string().url().optional().describe("Pull request URL to add") }),
       async execute({ prUrl }, { agent, paseo }) {
         await watcher.use(paseo);

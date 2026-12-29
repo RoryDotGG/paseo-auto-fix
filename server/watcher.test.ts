@@ -577,7 +577,7 @@ test("no more than MAX_WATCHES PRs can be bound to one agent", async (t) => {
     pendingEvents: [], handledKeys: [], attempts: {}, lastSnapshot: null, lastPolledAt: null, lastError: null, history: [],
   });
   const full: WatchState = {
-    agentId: "a1", workspaceId: "ws", cwd: "/repo", enabled: true, watches: Array.from({ length: MAX_WATCHES }, (_, n) => watch(n)),
+    agentId: "a1", workspaceId: "ws", cwd: "/repo", enabled: true, watches: Array.from({ length: MAX_WATCHES }, (_, n) => watch(n)), unbound: [],
   };
   h.metadata.set("a1", { [WATCH_STATE_METADATA_KEY]: full });
   await h.watcher.use(h.paseo);
@@ -600,4 +600,53 @@ test("a stacked PR retargeted by GitHub is asked to merge its new base, even wit
   await h.turnAfter();
   assert.match(h.prompts[0]!, /git merge origin\/uat/);
   assert.doesNotMatch(h.prompts[0]!, /stack-1/);
+});
+
+test("a new PR on the agent's branch is added at turn end, after the first one merged", async (t) => {
+  const opts: { pr: PrRef | null } = { pr: PR };
+  const h = harness(opts);
+  t.after(() => h.watcher.dispose());
+  await enabled(h);
+  h.setPr(PR, snapshot({ state: "MERGED" }));
+  assert.equal((await h.check()).status, "done");
+
+  opts.pr = PR2;
+  await h.turnAfter();
+  assert.equal(one(await h.watcher.status("a1")).pr.url, PR2.url);
+  h.set({ events: [ciFailed("ci-1")] });
+  await h.check();
+  assert.match(h.prompts[0]!, /o\/web/, "the new PR is acted on");
+
+  // Back on the old branch, gh still reports its merged PR.
+  opts.pr = PR;
+  await h.turnAfter();
+  assert.equal(one(await h.watcher.status("a1")).pr.url, PR2.url);
+});
+
+test("a new PR on the agent's branch joins an open one at the next poll, without a turn", async (t) => {
+  const opts: { pr: PrRef | null } = { pr: PR };
+  const h = harness(opts);
+  t.after(() => h.watcher.dispose());
+  await enabled(h);
+  opts.pr = PR2;
+  const state = await h.watcher.checkNow("a1");
+  assert.deepEqual(state.watches.map((w) => w.pr.url), [PR.url, PR2.url]);
+});
+
+test("a PR that was unbound stays off until it is named, and nothing is added while Auto-fix is off", async (t) => {
+  const h = harness({ pr: PR2 });
+  t.after(() => h.watcher.dispose());
+  await h.watcher.use(h.paseo);
+  await h.watcher.enable("a1", PRS.map((pr) => pr.url));
+  await h.watcher.disable("a1", [PR2.url]);
+  await h.turnAfter();
+  assert.equal(one(await h.watcher.checkNow("a1")).pr.url, PR.url);
+
+  await h.watcher.enable("a1", [PR2.url]);
+  assert.equal((await h.watcher.status("a1"))!.watches.length, 2);
+
+  await h.watcher.disable("a1", [PR.url]);
+  await h.watcher.disable("a1");
+  await h.turnAfter();
+  assert.equal((await h.watcher.status("a1"))!.enabled, false);
 });

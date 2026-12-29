@@ -1,6 +1,6 @@
 # Auto-fix for Paseo
 
-A [Paseo](https://paseo.sh) plugin that brings Claude Desktop's PR Auto-fix to Paseo agents. Turn it on for an agent whose branch has an open GitHub pull request, or give it the links of up to 10 PRs in any repositories, and it watches them. Whenever the agent is idle, it prompts that agent to fix failing CI, address review feedback and resolve merge conflicts. It stops watching a PR when it is merged or closed.
+A [Paseo](https://paseo.sh) plugin that brings Claude Desktop's PR Auto-fix to Paseo agents. Turn it on for an agent whose branch has an open GitHub pull request, or give it the links of up to 10 PRs in any repositories, and it watches them. While it is on, a new PR on the agent's checked-out branch is added too. Whenever the agent is idle, it prompts that agent to fix failing CI, address review feedback and resolve merge conflicts. It stops watching a PR when it is merged or closed.
 
 ## How it behaves
 
@@ -9,6 +9,7 @@ A [Paseo](https://paseo.sh) plugin that brings Claude Desktop's PR Auto-fix to P
 - **Reviews.** A new "changes requested" review and new unresolved review threads from other people are passed on to the agent. The agent is asked to judge each point on its merits, fix the valid ones, reply in each thread with what changed or why not, resolve what it addressed and re-request review. Replies must carry no AI attribution footer. PR conversation comments are an opt-in trigger.
 - **Merge conflicts.** When GitHub reports the PR as conflicting, the agent is asked to merge the base branch into the PR branch, resolve the conflicts, run the checks and push. It is told never to force push or rewrite history.
 - **Batching.** Auto-fix never interrupts a running turn. Updates that arrive while the agent works are queued, and one PR's updates are delivered together in one prompt when the turn ends. Queued items that are no longer true by then are dropped.
+- **New PRs.** While Auto-fix is on, an open PR on the branch checked out in the agent's directory is added at the end of each turn and at each poll. When every watched PR is finished, polling stops, so only turn ends and **Check now** look for one. A PR you stopped watching is not added again until you name it or run `/autofix` on its branch.
 - **Several PRs.** Each prompt covers one PR and names its repository and branch. Updates for the other PRs wait for the next turn to end. Attempts, pauses and errors are tracked per PR.
 - **Loop guard.** If the same problem (for example the same set of failing checks) has been prompted the maximum number of times (default 3) and is still there, Auto-fix pauses that problem and notifies you. It resumes on its own once the problem clears, or when you turn Auto-fix off and on again.
 - **Own activity.** Comments and reviews by the authenticated `gh` user are ignored, so the agent's own replies do not trigger new prompts.
@@ -37,7 +38,7 @@ Or paste `github:RoryDotGG/paseo-auto-fix` into **Settings > Plugins > Plugin so
   - `/autofix now` polls immediately.
   - `/autofix off` stops watching, and `/autofix off <PR URL>` drops only that PR.
 - **Command Center.** "Toggle Auto-fix" in agent context.
-- **Agent tools.** Agents can call `autofix_status`, `autofix_enable` and `autofix_disable` themselves. The last two take an optional `prUrl`; calling `autofix_enable` once per URL watches several PRs.
+- **Agent tools.** Agents can call `autofix_status`, `autofix_enable` and `autofix_disable` themselves. The last two take an optional `prUrl`; calling `autofix_enable` once per URL watches several PRs, which is how an agent adds a PR it opened from another branch, worktree or repository.
 
 ## Settings
 
@@ -57,14 +58,14 @@ Under **Settings > Plugins > Auto-fix**.
 | Re-request review | On | Ask the agent to re-request review from people who requested changes |
 | Ignore bot comments | Off | Skip reviews and comments written by bots |
 | Notifications | On | Notify on pause, done and needs-attention |
-| Enable automatically | Off | Turn Auto-fix on when an agent's branch has an open PR |
+| Enable automatically | Off | Turn Auto-fix on when an agent's branch has an open PR. Once on, new PRs are added whatever this setting |
 | Custom instructions | Empty | Text appended to every Auto-fix prompt |
 
 ## Data
 
 Auto-fix reads each watched PR's state, checks, failed job logs, reviews, review threads and comments from GitHub through `gh` on the daemon machine. It sends prompts, which include that PR content, only to the agent it watches, so they reach that agent's provider. It stores its state in the agent's metadata on the daemon. It does not post to GitHub itself; the agent does that when it follows the prompt.
 
-Review bodies, review thread comments and conversation comments are quoted into the prompt whatever the author's role in the repository. The only author filters are your own `gh` login and, with **Ignore bot comments**, bot accounts; there is no collaborator check. On a public repository, or one with contributors you do not trust, anyone who can review or comment on the PR can put text in front of the agent and try to steer it. Settings apply to every watched PR, so for such a repository leave Auto-fix and **Enable automatically** off, or turn off the changes requested and review comments triggers and keep conversation comments off.
+Review bodies, review thread comments and conversation comments are quoted into the prompt whatever the author's role in the repository. The only author filters are your own `gh` login and, with **Ignore bot comments**, bot accounts; there is no collaborator check. On a public repository, or one with contributors you do not trust, anyone who can review or comment on the PR can put text in front of the agent and try to steer it. Settings apply to every watched PR, including those added on their own, so for such a repository leave Auto-fix and **Enable automatically** off, or turn off the changes requested and review comments triggers and keep conversation comments off.
 
 ## Known limits
 

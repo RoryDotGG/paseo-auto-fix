@@ -187,6 +187,8 @@ export const WatchStateSchema = z.object({
   enabled: z.boolean(),
   /** One entry per bound pull request, in the order they were bound. */
   watches: z.array(PrWatchSchema),
+  /** URLs of PRs the user or agent stopped watching, so they are not added again on their own. */
+  unbound: z.array(z.string()).default([]),
 });
 export type WatchState = z.infer<typeof WatchStateSchema>;
 

@@ -29,7 +29,8 @@ export interface Watcher {
   /**
    * Resolve the PRs, persist an enabled WatchState and start polling. `prUrls` are added to the
    * bound PRs while enabled and replace them while disabled. Without `prUrls`, turns on every
-   * bound PR plus the PR of the checked-out branch.
+   * bound PR plus the PR of the checked-out branch. While enabled, a new open PR on the
+   * checked-out branch is added at each poll and turn end unless it was unbound before.
    */
   enable(agentId: string, prUrls?: string[]): Promise<WatchState>;
   /**
@@ -70,6 +71,7 @@ const defaultDeps: WatcherDeps = {
 
 const GH_CONCURRENCY = 2;
 const HANDLED_KEYS_LIMIT = 500;
+const UNBOUND_LIMIT = 50;
 const LOG_BYTES = 12_000;
 const AUTO_ENABLE_THROTTLE_MS = 5 * 60_000;
 const ACTIONABLE = new Set<AutofixEvent["kind"]>([
@@ -128,6 +130,17 @@ const failureKey = (agentId: string, pr: PrRef) => `${agentId} ${pr.url}`;
 
 /** Finished PRs and PRs stopped on an error are not polled. */
 const isLive = (watch: PrWatch) => watch.status !== "done" && watch.status !== "error";
+
+/** Whether Auto-fix may start watching `pr`, found on the agent's branch, without being asked. */
+function mayAdopt(state: WatchState | null | undefined, pr: PrRef): boolean {
+  if (!state) return true;
+  return (
+    state.enabled &&
+    !state.unbound.includes(pr.url) &&
+    !state.watches.some((w) => w.pr.url === pr.url) &&
+    state.watches.filter((w) => w.status !== "done").length < MAX_WATCHES
+  );
+}
 
 /** A watch about to be polled for the first time, or again with its paused problems retried. */
 function arm(pr: PrRef, old?: PrWatch): PrWatch {
@@ -395,8 +408,13 @@ export function createWatcher(server: PluginServerContext, deps: WatcherDeps = d
     watch.statusDetail = `${events.length} update${events.length === 1 ? "" : "s"} waiting for the agent to finish`;
   }
 
-  /** Poll every bound PR, taking the agent's lock per PR so hooks and RPCs run in between. */
+  /**
+   * Add a new PR on the agent's branch, then poll every bound PR, taking the agent's lock per PR so
+   * hooks and RPCs run in between.
+   */
   async function pollAll(agentId: string) {
+    const cwd = states.get(agentId)?.cwd;
+    if (cwd) await adoptBranchPr(agentId, cwd);
     for (const { pr } of states.get(agentId)?.watches ?? []) {
       await exclusive(agentId, () => pollPr(agentId, pr));
     }
@@ -489,16 +507,31 @@ export function createWatcher(server: PluginServerContext, deps: WatcherDeps = d
     });
   }
 
-  async function maybeAutoEnable(agentId: string, cwd: string) {
-    if (states.has(agentId) || !(await readSettings()).autoEnableOnPrDetected) return;
-    const last = autoEnableTried.get(agentId) ?? 0;
-    if (Date.now() - last < AUTO_ENABLE_THROTTLE_MS) return;
-    autoEnableTried.set(agentId, Date.now());
-    const pr = await gh(() => deps.resolvePr(cwd)).catch(() => null);
-    if (pr && !states.has(agentId)) {
-      await enable(agentId, [pr.url]).catch((error) =>
-        console.error(`[auto-fix] auto-enable failed for ${agentId}: ${errorText(error)}`),
-      );
+  /**
+   * Watch the open PR of the branch checked out in `cwd` if it is not bound yet: always while
+   * Auto-fix is on, and for an agent that never used it only with `autoEnableOnPrDetected`.
+   */
+  async function adoptBranchPr(agentId: string, cwd: string) {
+    const current = states.get(agentId);
+    if (current && !current.enabled) return;
+    if (!current) {
+      if (!(await readSettings()).autoEnableOnPrDetected) return;
+      const last = autoEnableTried.get(agentId) ?? 0;
+      if (Date.now() - last < AUTO_ENABLE_THROTTLE_MS) return;
+      autoEnableTried.set(agentId, Date.now());
+    }
+    try {
+      // PRs bound by URL do not need cwd to be a repository, so a failed lookup is not an error.
+      const pr = await gh(() => deps.resolvePr(cwd)).catch(() => null);
+      if (!pr) return;
+      // Archiving the agent drops its state while the lookups run.
+      const wanted = (state?: WatchState | null) => (!current || states.has(agentId)) && mayAdopt(state, pr);
+      if (!wanted(states.get(agentId))) return;
+      // gh also finds a branch's merged or closed PR.
+      if ((await gh(() => deps.fetchSnapshot(cwd, pr))).state !== "OPEN") return;
+      await enable(agentId, [pr.url], wanted);
+    } catch (error) {
+      console.error(`[auto-fix] adding the branch's PR failed for ${agentId}: ${errorText(error)}`);
     }
   }
 
@@ -545,13 +578,19 @@ export function createWatcher(server: PluginServerContext, deps: WatcherDeps = d
     }
   }
 
-  async function enable(agentId: string, prUrls: string[] = []): Promise<WatchState> {
+  /** `allowed` checks an existing state under the agent's lock; when it says no, nothing changes. */
+  async function enable(
+    agentId: string,
+    prUrls: string[] = [],
+    allowed: (current: WatchState) => boolean = () => true,
+  ): Promise<WatchState> {
     return exclusive(agentId, async () => {
       const ref = api().agents.ref(agentId);
       await ref.refresh();
       const cwd = ref.cwd;
       if (!cwd) throw new Error(`Agent ${agentId} was not found`);
       const previous = states.get(agentId) ?? (await loadState(api(), agentId));
+      if (previous && !allowed(previous)) return previous;
       const bound = previous?.watches ?? [];
       const unfinished = bound.filter((w) => w.status !== "done");
       const targets = await resolveTargets(cwd, prUrls, unfinished.map((w) => w.pr));
@@ -572,7 +611,8 @@ export function createWatcher(server: PluginServerContext, deps: WatcherDeps = d
       }
 
       for (const pr of targets) failures.delete(failureKey(agentId, pr));
-      const state = await commit({ agentId, workspaceId: ref.workspaceId, cwd, enabled: true, watches });
+      const unbound = (previous?.unbound ?? []).filter((url) => !targets.some((pr) => pr.url === url));
+      const state = await commit({ agentId, workspaceId: ref.workspaceId, cwd, enabled: true, watches, unbound });
       await schedule(agentId, 0);
       return state;
     });
@@ -587,7 +627,8 @@ export function createWatcher(server: PluginServerContext, deps: WatcherDeps = d
     }
     for (const { pr } of removed) failures.delete(failureKey(state.agentId, pr));
     const watches = state.watches.filter((w) => !removed.includes(w));
-    return { ...state, watches, enabled: state.enabled && watches.length > 0 };
+    const unbound = [...new Set([...state.unbound, ...removed.map((w) => w.pr.url)])].slice(-UNBOUND_LIMIT);
+    return { ...state, watches, unbound, enabled: state.enabled && watches.length > 0 };
   }
 
   removers.push(
@@ -600,7 +641,7 @@ export function createWatcher(server: PluginServerContext, deps: WatcherDeps = d
       if (agent.background) return;
       await use(ctx.paseo);
       await onTurnAfter(agent.id);
-      await maybeAutoEnable(agent.id, agent.cwd);
+      await adoptBranchPr(agent.id, agent.cwd);
     }),
     server.addHook("agent.archive.after", async ({ agent }) => {
       stopTimer(agent.id);
@@ -624,7 +665,7 @@ export function createWatcher(server: PluginServerContext, deps: WatcherDeps = d
       const cwd = ref.cwd;
       return gh(() => deps.resolvePr(cwd));
     },
-    enable,
+    enable: (agentId, prUrls) => enable(agentId, prUrls),
     async disable(agentId, prUrls = []) {
       return exclusive(agentId, async () => {
         const current = states.get(agentId) ?? (await loadState(api(), agentId));

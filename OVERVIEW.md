@@ -6,6 +6,8 @@ Auto-fix polls each PR with the GitHub CLI (`gh`) every minute by default. It wa
 
 Auto-fix never interrupts a running turn. Updates that arrive while the agent works are delivered when the turn ends, in one prompt per PR that names its repository and branch. If the same problem keeps coming back after three prompts, Auto-fix pauses it and notifies you. It resumes once the problem clears, or when you turn Auto-fix off and on again.
 
+While Auto-fix is on, it also adds any new open PR on the branch checked out in the agent's directory, so the next PR an agent opens is watched without turning Auto-fix off and on. A PR you stopped watching is not added again until you ask for it. PRs opened from another branch, worktree or repository are not detected; add them by URL.
+
 Each action appears as a row in the agent's timeline, and Paseo notifications tell you when Auto-fix pauses, finishes or needs your attention.
 
 ## Setup
@@ -27,7 +29,7 @@ Turn Auto-fix on from the popover that the Auto-fix pill in an agent's composer 
 
 Auto-fix reads each PR's state, checks, failed job logs, reviews, review threads and comments from GitHub through `gh`. It sends prompts, which include that PR content, only to the agent it watches, so they reach that agent's provider. It stores its state in that agent's metadata on your daemon. It does not post to GitHub itself; the agent does that when it follows the prompt.
 
-Auto-fix does not check who wrote a review or comment, other than skipping your own `gh` account and, if you choose, bots. On a public repository, or one with contributors you do not trust, anyone who can review or comment on the PR can put text in front of the agent and try to steer it. Settings apply to every watched PR, so for such a repository leave Auto-fix and "Enable automatically" off, or turn off the "Changes requested" and "Review comments" triggers and keep "PR conversation comments" off. "Ignore bot comments" skips bot accounts only, not people.
+Auto-fix does not check who wrote a review or comment, other than skipping your own `gh` account and, if you choose, bots. On a public repository, or one with contributors you do not trust, anyone who can review or comment on the PR can put text in front of the agent and try to steer it. Settings apply to every watched PR, including those added on their own, so for such a repository leave Auto-fix and "Enable automatically" off, or turn off the "Changes requested" and "Review comments" triggers and keep "PR conversation comments" off. "Ignore bot comments" skips bot accounts only, not people.
 
 ## Known limits
 
