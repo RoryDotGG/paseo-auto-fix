@@ -15,7 +15,7 @@ function parse(value: unknown): WatchState | null {
   const single = SinglePrStateSchema.safeParse(value);
   if (!single.success) return null;
   const { agentId, workspaceId, cwd, enabled, pr, ...watch } = single.data;
-  return { agentId, workspaceId, cwd, enabled, watches: pr ? [{ ...watch, pr }] : [] };
+  return { agentId, workspaceId, cwd, enabled, watches: pr ? [{ ...watch, pr }] : [], unbound: [] };
 }
 
 /** The WatchState stored on the agent, or null when absent or invalid. */

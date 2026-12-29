@@ -39,7 +39,9 @@ An agent has one on or off state (`WatchState.enabled`) and up to `MAX_WATCHES` 
 - The popover switch and the Command Center toggle turn on the unfinished bound PRs, or the branch's PR when none is bound.
 - Every URL must resolve, and the total must fit the limit, or nothing changes.
 - Enabling drops finished PRs that it does not name.
-- Unbinding a PR forgets its state. Unbinding the last one disables Auto-fix.
+- Unbinding a PR forgets its state and records its URL in `WatchState.unbound`. Unbinding the last one disables Auto-fix.
+- While Auto-fix is on, the PR of the branch checked out in the agent's directory is added at each turn end and before each poll or check, whatever `autoEnableOnPrDetected` says. It must be open, not bound, not in `unbound`, and fit the limit. Enabling a PR removes it from `unbound`. Once every bound PR is done the timer stops, so only turn ends and explicit checks look for a new one.
+- PRs opened from another branch, worktree or repository are not detected; the agent adds them with `autofix_enable`.
 
 ## Polling and persistence
 
