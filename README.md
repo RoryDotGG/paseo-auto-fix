@@ -18,7 +18,7 @@ A [Paseo](https://paseo.sh) plugin that brings Claude Desktop's PR Auto-fix to P
 
 ## Requirements
 
-- Paseo 0.20 or later, on both the daemon and the app, with plugins enabled.
+- Paseo 0.23 or later, on both the daemon and the app, with plugins enabled.
 - The GitHub CLI installed on the daemon machine and signed in (`gh auth login`). Auto-fix uses that login for every GitHub read, and the agent uses it to reply to reviews.
 
 ## Install

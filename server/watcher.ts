@@ -18,11 +18,9 @@ import {
 import { detectEvents, signatureOf } from "./diff";
 import { currentLogin, fetchFailedLogs, fetchSnapshot, GhUnavailableError, resolvePr } from "./github";
 import { buildPrompt } from "./prompts";
-import { listStates, loadState, saveState, type PaseoApi } from "./store";
+import { listStates, loadState, saveState } from "./store";
 
 export interface Watcher {
-  /** Hand the watcher the daemon SDK. The first call restores persisted states and timers. */
-  use(paseo: PaseoApi): Promise<void>;
   status(agentId: string): Promise<WatchState | null>;
   /** The first bound PR, else the PR of the agent's checked-out branch, else null. Never enables. */
   findPr(agentId: string): Promise<PrRef | null>;
@@ -198,7 +196,8 @@ export function createWatcher(server: PluginServerContext, deps: WatcherDeps = d
   const locks = new Map<string, Promise<unknown>>();
   const listeners = new Set<{ fn: (s: WatchState) => void; agentId?: string }>();
   const removers: Array<() => void> = [];
-  let paseo: PaseoApi | null = null;
+  // Polls outlive the RPCs that start them, and Paseo revokes an RPC handler's own `paseo` once it returns.
+  const { paseo } = server;
   let restored: Promise<void> | null = null;
   let selfLogin: string | null = null;
   let disposed = false;
@@ -229,15 +228,10 @@ export function createWatcher(server: PluginServerContext, deps: WatcherDeps = d
     return s.status === "ready" ? s.values : DEFAULT_SETTINGS;
   }
 
-  function api(): PaseoApi {
-    if (!paseo) throw new Error("Auto-fix is still starting; try again in a moment");
-    return paseo;
-  }
-
   async function commit(state: WatchState): Promise<WatchState> {
     states.set(state.agentId, state);
     try {
-      await saveState(api(), state);
+      await saveState(paseo, state);
     } catch (error) {
       console.error(`[auto-fix] saving state for agent ${state.agentId} failed: ${errorText(error)}`);
     }
@@ -272,7 +266,7 @@ export function createWatcher(server: PluginServerContext, deps: WatcherDeps = d
       prUrl: watch.pr.url,
     };
     try {
-      await api().agents.ref(agentId).timeline.append({
+      await paseo.agents.ref(agentId).timeline.append({
         type: "plugin",
         // Event keys repeat across PRs ("merged"), and a row replaces the one with the same id.
         // A resumed row sits beside the paused row of the same event instead of replacing it.
@@ -289,7 +283,7 @@ export function createWatcher(server: PluginServerContext, deps: WatcherDeps = d
   async function isIdle(agentId: string): Promise<boolean> {
     const known = busy.get(agentId);
     if (known !== undefined) return !known;
-    const ref = api().agents.ref(agentId);
+    const ref = paseo.agents.ref(agentId);
     await ref.refresh();
     return ref.status === "idle";
   }
@@ -357,7 +351,7 @@ export function createWatcher(server: PluginServerContext, deps: WatcherDeps = d
     const otherPrs = state.watches.filter((w) => w !== watch && w.status !== "done").map((w) => w.pr.url);
     busy.set(agentId, true);
     try {
-      await api().agents.ref(agentId).send(buildPrompt(allowed, watch, settings, { failedLogs, otherPrs }));
+      await paseo.agents.ref(agentId).send(buildPrompt(allowed, watch, settings, { failedLogs, otherPrs }));
     } catch (error) {
       busy.delete(agentId);
       watch.pendingEvents = allowed;
@@ -535,9 +529,9 @@ export function createWatcher(server: PluginServerContext, deps: WatcherDeps = d
     }
   }
 
-  async function use(next: PaseoApi) {
-    paseo ??= next;
-    restored ??= listStates(next).then(
+  /** Load persisted states and start their timers, once. A failed load is retried by the next call. */
+  async function restore() {
+    restored ??= listStates(paseo).then(
       (stored) => {
         for (const state of stored) {
           if (states.has(state.agentId)) continue;
@@ -585,11 +579,11 @@ export function createWatcher(server: PluginServerContext, deps: WatcherDeps = d
     allowed: (current: WatchState) => boolean = () => true,
   ): Promise<WatchState> {
     return exclusive(agentId, async () => {
-      const ref = api().agents.ref(agentId);
+      const ref = paseo.agents.ref(agentId);
       await ref.refresh();
       const cwd = ref.cwd;
       if (!cwd) throw new Error(`Agent ${agentId} was not found`);
-      const previous = states.get(agentId) ?? (await loadState(api(), agentId));
+      const previous = states.get(agentId) ?? (await loadState(paseo, agentId));
       if (previous && !allowed(previous)) return previous;
       const bound = previous?.watches ?? [];
       const unfinished = bound.filter((w) => w.status !== "done");
@@ -632,14 +626,14 @@ export function createWatcher(server: PluginServerContext, deps: WatcherDeps = d
   }
 
   removers.push(
-    server.addHook("agent.turn.before", async ({ agent }, ctx) => {
+    server.addHook("agent.turn.before", async ({ agent }) => {
       if (agent.background) return;
       busy.set(agent.id, true);
-      await use(ctx.paseo);
+      await restore();
     }),
-    server.addHook("agent.turn.after", async ({ agent }, ctx) => {
+    server.addHook("agent.turn.after", async ({ agent }) => {
       if (agent.background) return;
-      await use(ctx.paseo);
+      await restore();
       await onTurnAfter(agent.id);
       await adoptBranchPr(agent.id, agent.cwd);
     }),
@@ -651,24 +645,31 @@ export function createWatcher(server: PluginServerContext, deps: WatcherDeps = d
     }),
   );
 
+  void restore();
+
   return {
-    use,
     async status(agentId) {
-      return states.get(agentId) ?? (await loadState(api(), agentId));
+      await restore();
+      return states.get(agentId) ?? (await loadState(paseo, agentId));
     },
     async findPr(agentId) {
-      const bound = (states.get(agentId) ?? (await loadState(api(), agentId)))?.watches[0];
+      await restore();
+      const bound = (states.get(agentId) ?? (await loadState(paseo, agentId)))?.watches[0];
       if (bound) return bound.pr;
-      const ref = api().agents.ref(agentId);
+      const ref = paseo.agents.ref(agentId);
       await ref.refresh();
       if (!ref.cwd) throw new Error(`Agent ${agentId} was not found`);
       const cwd = ref.cwd;
       return gh(() => deps.resolvePr(cwd));
     },
-    enable: (agentId, prUrls) => enable(agentId, prUrls),
+    async enable(agentId, prUrls) {
+      await restore();
+      return enable(agentId, prUrls);
+    },
     async disable(agentId, prUrls = []) {
+      await restore();
       return exclusive(agentId, async () => {
-        const current = states.get(agentId) ?? (await loadState(api(), agentId));
+        const current = states.get(agentId) ?? (await loadState(paseo, agentId));
         if (!current) return null;
         const state = await commit(
           prUrls.length
@@ -686,8 +687,9 @@ export function createWatcher(server: PluginServerContext, deps: WatcherDeps = d
       });
     },
     async checkNow(agentId) {
+      await restore();
       const state = await exclusive(agentId, async () => {
-        const current = states.get(agentId) ?? (await loadState(api(), agentId));
+        const current = states.get(agentId) ?? (await loadState(paseo, agentId));
         if (!current?.enabled) throw new Error("Auto-fix is not enabled for this agent");
         // An explicit check retries PRs that stopped on an error.
         const retried: WatchState = {
@@ -702,6 +704,7 @@ export function createWatcher(server: PluginServerContext, deps: WatcherDeps = d
       return states.get(agentId) ?? state;
     },
     async list() {
+      await restore();
       return [...states.values()];
     },
     onChange(fn, agentId) {

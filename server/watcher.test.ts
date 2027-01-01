@@ -96,6 +96,7 @@ function harness(
 
   const settings = { ...DEFAULT_SETTINGS, pollIntervalSeconds: 3600, ...opts.settings };
   const server = {
+    paseo,
     registerSettings: () => ({ read: async () => ({ status: "ready", revision: "1", values: settings }), subscribe: () => () => {} }),
     addHook: (name: string, fn: (payload: any, ctx: any) => Promise<unknown>) => { hooks[name] = fn; return () => {}; },
     notifications: { send: async (n: { title: string; body: string; key: string }) => { notifications.push(n); return { status: "sent", notificationId: "n" }; } },
@@ -132,8 +133,10 @@ function harness(
   };
   const watcher = createWatcher(server, deps);
   const agent = { id: "a1", cwd: "/repo", background: false, metadata: {} };
+  // Paseo can revoke a handler's own `paseo` once it returns, so the watcher must never touch it.
+  const ctx = { get paseo(): never { throw new Error("Caller-scoped context.paseo used"); } };
   return {
-    watcher, paseo, prompts, rows, notifications, metadata,
+    watcher, prompts, rows, notifications, metadata,
     set: (o: { snap?: PrSnapshot; events?: AutofixEvent[]; error?: Error | null }) => {
       if (o.snap) nextSnapshot = o.snap;
       if (o.events) nextEvents = o.events;
@@ -144,14 +147,13 @@ function harness(
     check: async () => one(await watcher.checkNow("a1")),
     current: async () => one(await watcher.status("a1")),
     snapshotCalls: () => snapshotCalls,
-    turnBefore: () => hooks["agent.turn.before"]!({ agent, turnId: "t" }, { paseo }),
-    turnAfter: () => hooks["agent.turn.after"]!({ agent, turnId: "t", outcome: { kind: "completed" } }, { paseo }),
-    archive: () => hooks["agent.archive.after"]!({ agent, archivedAt: "now" }, { paseo }),
+    turnBefore: () => hooks["agent.turn.before"]!({ agent, turnId: "t" }, ctx),
+    turnAfter: () => hooks["agent.turn.after"]!({ agent, turnId: "t", outcome: { kind: "completed" } }, ctx),
+    archive: () => hooks["agent.archive.after"]!({ agent, archivedAt: "now" }, ctx),
   };
 }
 
 async function enabled(h: ReturnType<typeof harness>) {
-  await h.watcher.use(h.paseo);
   return h.watcher.enable("a1");
 }
 
@@ -243,7 +245,6 @@ test("states stored in agent metadata, here by 0.2.x, are restored and polled on
     mock.timers.reset();
     return h.watcher.dispose();
   });
-  await h.watcher.use(h.paseo);
   assert.deepEqual((await h.watcher.list()).map((s) => s.agentId).sort(), ["a1", "off"]);
   assert.equal((await h.current()).pr.url, PR.url);
   assert.deepEqual((await h.current()).handledKeys, ["old"]);
@@ -258,7 +259,6 @@ test("states stored in agent metadata, here by 0.2.x, are restored and polled on
 test("enable without a PR fails clearly and persists nothing", async (t) => {
   const h = harness({ pr: null });
   t.after(() => h.watcher.dispose());
-  await h.watcher.use(h.paseo);
   await assert.rejects(h.watcher.enable("a1"), /No pull request found/);
   assert.equal(await h.watcher.status("a1"), null);
   assert.equal(h.metadata.get("a1")?.[WATCH_STATE_METADATA_KEY], undefined);
@@ -267,13 +267,11 @@ test("enable without a PR fails clearly and persists nothing", async (t) => {
 test("findPr reports the branch PR without enabling, and null when there is none", async (t) => {
   const h = harness();
   t.after(() => h.watcher.dispose());
-  await h.watcher.use(h.paseo);
   assert.equal((await h.watcher.findPr("a1"))?.url, PR.url);
   assert.equal(await h.watcher.status("a1"), null);
 
   const none = harness({ pr: null });
   t.after(() => none.watcher.dispose());
-  await none.watcher.use(none.paseo);
   assert.equal(await none.watcher.findPr("a1"), null);
 });
 
@@ -448,7 +446,6 @@ const statuses = (state: WatchState | null) => state!.watches.map((w) => w.statu
 test("several PRs: each gets its own prompt, one per turn, naming its repository and branch", async (t) => {
   const h = harness({ realDiff: true });
   t.after(() => h.watcher.dispose());
-  await h.watcher.use(h.paseo);
   // Trailing paths and repeats of one PR bind it once.
   assert.deepEqual(urls(await h.watcher.enable("a1", [PR.url, PR2.url, `${PR2.url}/files`])), [PR.url, PR2.url]);
   h.setPr(PR, failing("sha1"));
@@ -476,7 +473,6 @@ test("several PRs: one merging leaves the other watched; the agent's timer stops
     mock.timers.reset();
     return h.watcher.dispose();
   });
-  await h.watcher.use(h.paseo);
   await h.watcher.enable("a1", [PR.url, PR2.url]);
   h.setPr(PR, snapshot({ state: "MERGED" }));
   h.setPr(PR2, green("sha2"));
@@ -503,7 +499,6 @@ test("several PRs: one merging leaves the other watched; the agent's timer stops
 test("several PRs: the loop guard and transient errors stay with their own PR", async (t) => {
   const h = harness({ realDiff: true, settings: { maxAttemptsPerSignature: 1 } });
   t.after(() => h.watcher.dispose());
-  await h.watcher.use(h.paseo);
   await h.watcher.enable("a1", [PR.url, PR2.url]);
   h.setPr(PR, failing("sha1"));
   h.setPr(PR2, new Error("HTTP 502"));
@@ -522,7 +517,6 @@ test("several PRs: the loop guard and transient errors stay with their own PR", 
 test("enable adds PRs while on and replaces them while off; without URLs it restores all plus the branch's PR", async (t) => {
   const h = harness({ realDiff: true });
   t.after(() => h.watcher.dispose());
-  await h.watcher.use(h.paseo);
   h.setPr(PR, failing("sha1"));
   h.setPr(PR2, green("sha2"));
   await h.watcher.enable("a1", [PR.url]);
@@ -543,7 +537,6 @@ test("enable adds PRs while on and replaces them while off; without URLs it rest
 test("disable with URLs unbinds only those PRs, and turns Auto-fix off with the last one", async (t) => {
   const h = harness();
   t.after(() => h.watcher.dispose());
-  await h.watcher.use(h.paseo);
   await h.watcher.enable("a1", [PR.url, PR2.url]);
   await assert.rejects(h.watcher.disable("a1", ["https://github.com/o/r/pull/99"]), /not watching/);
   let state = await h.watcher.disable("a1", [`${PR.url.replace("o/r", "O/R")}/files#diff`]);
@@ -580,7 +573,6 @@ test("no more than MAX_WATCHES PRs can be bound to one agent", async (t) => {
     agentId: "a1", workspaceId: "ws", cwd: "/repo", enabled: true, watches: Array.from({ length: MAX_WATCHES }, (_, n) => watch(n)), unbound: [],
   };
   h.metadata.set("a1", { [WATCH_STATE_METADATA_KEY]: full });
-  await h.watcher.use(h.paseo);
   await assert.rejects(h.watcher.enable("a1", [PR.url]), /up to 10 pull requests/);
   assert.equal((await h.watcher.status("a1"))!.watches.length, MAX_WATCHES);
 });
@@ -636,7 +628,6 @@ test("a new PR on the agent's branch joins an open one at the next poll, without
 test("a PR that was unbound stays off until it is named, and nothing is added while Auto-fix is off", async (t) => {
   const h = harness({ pr: PR2 });
   t.after(() => h.watcher.dispose());
-  await h.watcher.use(h.paseo);
   await h.watcher.enable("a1", PRS.map((pr) => pr.url));
   await h.watcher.disable("a1", [PR2.url]);
   await h.turnAfter();
