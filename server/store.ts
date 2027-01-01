@@ -1,8 +1,8 @@
 // Owned by author `engine`. Persists WatchState in agent metadata so it survives restarts.
-import type { PluginHandlerContext } from "@getpaseo/plugin/server";
+import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { PrRefSchema, PrWatchSchema, WATCH_STATE_METADATA_KEY, WatchStateSchema, type WatchState } from "../shared/types";
 
-export type PaseoApi = PluginHandlerContext["paseo"];
+export type PaseoApi = PluginServerContext["paseo"];
 
 /** The state as stored up to 0.2.x, when an agent watched one PR. */
 const SinglePrStateSchema = WatchStateSchema.omit({ watches: true })

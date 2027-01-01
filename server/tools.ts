@@ -24,8 +24,7 @@ export function createAgentTools(watcher: Watcher): AgentToolDefinition[] {
       title: "Auto-fix status",
       description: "Show which pull requests Auto-fix is watching for this agent, and the status of each.",
       input: z.object({}),
-      async execute(_input, { agent, paseo }) {
-        await watcher.use(paseo);
+      async execute(_input, { agent }) {
         return describe(await watcher.status(agent.id));
       },
     }),
@@ -35,8 +34,7 @@ export function createAgentTools(watcher: Watcher): AgentToolDefinition[] {
       description:
         "Enable Auto-fix for this agent: watch its pull requests and prompt it to fix failing CI, review feedback and merge conflicts. Uses the PR of the checked-out branch unless prUrl is given. While Auto-fix is on, a new pull request on the checked-out branch is added on its own. When you open one from another branch, worktree or repository, call this with its prUrl: it is added to those already watched.",
       input: z.object({ prUrl: z.string().url().optional().describe("Pull request URL to add") }),
-      async execute({ prUrl }, { agent, paseo }) {
-        await watcher.use(paseo);
+      async execute({ prUrl }, { agent }) {
         return describe(await watcher.enable(agent.id, prUrl ? [prUrl] : []));
       },
     }),
@@ -46,8 +44,7 @@ export function createAgentTools(watcher: Watcher): AgentToolDefinition[] {
       description:
         "Turn Auto-fix off for this agent, or stop watching one pull request when prUrl is given.",
       input: z.object({ prUrl: z.string().url().optional().describe("Pull request URL to stop watching") }),
-      async execute({ prUrl }, { agent, paseo }) {
-        await watcher.use(paseo);
+      async execute({ prUrl }, { agent }) {
         return describe(await watcher.disable(agent.id, prUrl ? [prUrl] : []));
       },
     }),
